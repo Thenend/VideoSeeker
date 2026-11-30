@@ -340,7 +340,12 @@ public partial class MainWindow : Window
             // Sin nada que elegir (una sola pista de audio y sin subtítulos), el botón se apaga.
             TracksButton.IsEnabled = tracks.Count(t => t.Type == "audio") > 1 || tracks.Any(t => t.Type == "sub");
         });
-        _player.FileLoaded += () => Ui(() => { VideoArea.Visibility = Visibility.Visible; EmptyHint.Visibility = Visibility.Collapsed; });
+        _player.FileLoaded += () => Ui(() =>
+        {
+            VideoArea.Visibility = Visibility.Visible;
+            EmptyHint.Visibility = Visibility.Collapsed;
+            NoteUseForRating();
+        });
         _player.FirstFrame += () => Ui(() =>
         {
             if (!_firstFrameSeen)

@@ -124,6 +124,8 @@ public sealed class Settings
     public double CompareWipePosition { get; set; } = 0.5;
     /// <summary>Ya se vio el aviso de cómo sincronizar los dos vídeos (sale la primera vez que se compara).</summary>
     public bool CompareHintSeen { get; set; }
+    /// <summary>Cuándo pedir la valoración en la Store (solo instalada desde ella; null en la versión portable).</summary>
+    public StoreRatingState? StoreRating { get; set; }
 
     /// <summary>
     /// Vuelve a los valores por defecto lo que se cambia en la ventana de ajustes (no el volumen, la colección ni el
@@ -160,6 +162,18 @@ public sealed class Settings
         LightClipMegabytesPerSecond = d.LightClipMegabytesPerSecond;
         AnimatePanels = d.AnimatePanels;
     }
+}
+
+/// <summary>Uso de la app para pedir una vez la valoración en la Store (MainWindow.Rating.cs).</summary>
+public sealed class StoreRatingState
+{
+    /// <summary>Días distintos en que se abrió algún vídeo.</summary>
+    public int Days { get; set; }
+    public DateTime? LastDay { get; set; }
+    /// <summary>Veces que se pidió el cuadro; si la Store no lo enseñó (sin conexión, error), se reintenta hasta 3.</summary>
+    public int Attempts { get; set; }
+    /// <summary>Cuándo se vio el cuadro (valorase o no); a partir de ahí no se vuelve a pedir.</summary>
+    public DateTime? Asked { get; set; }
 }
 
 /// <summary>Rectángulo de la ventana sin maximizar, en píxeles de pantalla, y si estaba maximizada.</summary>
