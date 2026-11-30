@@ -128,7 +128,7 @@ public sealed class GermanStrings : Strings
     public override string ClipFolder => "Zielordner";
     public override string BesideEachVideo => "Neben jedem Video";
     public override string ClipFolderDialogTitle => "Ordner für exportierte Clips";
-    public override string ClipClipboardTip => "Als Datei, um sie direkt in einen Chat, in Jira oder in einen Ordner einzufügen.";
+    public override string ClipClipboardTip => "Als Datei, um sie direkt in einen Chat, einen Fehlerbericht oder einen Ordner einzufügen.";
     public override string ClipClipboard => "Jeden Clip in die Zwischenablage kopieren";
     public override string LightClipTip => "Megabyte pro Clipsekunde, inklusive Audio. Nie mehr als das Originalvideo.";
     public override string LightClip => "Größe des kompakten Clips";
@@ -393,7 +393,7 @@ public sealed class GermanStrings : Strings
     public override string CopyOriginal(string start) => $"Original ohne Neukodierung · {start}";
     public override string CopyOriginalTip => "Direkte Kopie: sofort und verlustfrei, beginnt aber an einem Keyframe";
     public override string LightClipMenu(string rate) => $"Kompakt · {rate} MB/s";
-    public override string LightClipMenuTip => "MP4 (H.264 und AAC) für Chats und Jira, höchstens 1080p";
+    public override string LightClipMenuTip => "MP4 (H.264 und AAC) für Chats und Fehlerberichte, höchstens 1080p";
     public override string StartsAtPreviousKeyframe => "beginnt am vorherigen Keyframe";
     public override string ExactCut => "exakter Schnitt";
     public override string StartsSecondsEarlier(string seconds) => $"beginnt {seconds} s früher";
@@ -407,7 +407,7 @@ public sealed class GermanStrings : Strings
     public override string ClipSaved => "Clip gespeichert";
     public override string ClipFailed => "Der Clip konnte nicht exportiert werden";
     public override string InFolder(string folder) => $"In {folder}";
-    public override string CopiedForChat => "In die Zwischenablage kopiert: Strg + V fügt es in einen Chat oder in Jira ein";
+    public override string CopiedForChat => "In die Zwischenablage kopiert: Strg + V fügt es in einen Chat oder einen Fehlerbericht ein";
     public override string CopiedForFolder => "In die Zwischenablage kopiert: Strg + V fügt es in einen Chat oder in einen Ordner ein";
     public override string CopyFailed => "Kopieren in die Zwischenablage nicht möglich";
     public override string Copy => "Kopieren";

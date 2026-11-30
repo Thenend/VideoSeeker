@@ -196,7 +196,7 @@ public partial class MainWindow
         ShowClipPopup(job, error, copied);
     }
 
-    // Como archivo, igual que al copiarlo en el Explorador: se pega tal cual en un chat, en Jira o en una carpeta.
+    // Como archivo, igual que al copiarlo en el Explorador: se pega tal cual en un chat, en un reporte o en una carpeta.
     private static bool CopyToClipboard(string path)
     {
         try

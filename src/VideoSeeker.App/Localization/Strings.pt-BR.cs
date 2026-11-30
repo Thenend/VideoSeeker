@@ -128,7 +128,7 @@ public sealed class PortugueseBrazilStrings : Strings
     public override string ClipFolder => "Pasta de destino";
     public override string BesideEachVideo => "Junto a cada vídeo";
     public override string ClipFolderDialogTitle => "Pasta para os clipes exportados";
-    public override string ClipClipboardTip => "Como arquivo, para colar direto em um chat, no Jira ou em uma pasta.";
+    public override string ClipClipboardTip => "Como arquivo, para colar direto em um chat, em um relatório de bug ou em uma pasta.";
     public override string ClipClipboard => "Copiar cada clipe para a área de transferência";
     public override string LightClipTip => "Megabytes por segundo de clipe, áudio incluído. Nunca mais que o vídeo original.";
     public override string LightClip => "Tamanho do clipe leve";
@@ -393,7 +393,7 @@ public sealed class PortugueseBrazilStrings : Strings
     public override string CopyOriginal(string start) => $"Original sem recodificar · {start}";
     public override string CopyOriginalTip => "Cópia direta: instantânea e sem perda, mas começa em um quadro-chave";
     public override string LightClipMenu(string rate) => $"Leve · {rate} MB/s";
-    public override string LightClipMenuTip => "MP4 (H.264 e AAC) para chats e Jira, no máximo 1080p";
+    public override string LightClipMenuTip => "MP4 (H.264 e AAC) para chats e relatórios de bug, no máximo 1080p";
     public override string StartsAtPreviousKeyframe => "começa no quadro-chave anterior";
     public override string ExactCut => "corte exato";
     public override string StartsSecondsEarlier(string seconds) => $"começa {seconds} s antes";
@@ -407,7 +407,7 @@ public sealed class PortugueseBrazilStrings : Strings
     public override string ClipSaved => "Clipe salvo";
     public override string ClipFailed => "Não foi possível exportar o clipe";
     public override string InFolder(string folder) => $"Em {folder}";
-    public override string CopiedForChat => "Copiado para a área de transferência: Ctrl + V cola em um chat ou no Jira";
+    public override string CopiedForChat => "Copiado para a área de transferência: Ctrl + V cola em um chat ou em um relatório de bug";
     public override string CopiedForFolder => "Copiado para a área de transferência: Ctrl + V cola em um chat ou em uma pasta";
     public override string CopyFailed => "Não foi possível copiar para a área de transferência";
     public override string Copy => "Copiar";

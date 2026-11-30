@@ -101,7 +101,7 @@ public sealed class Settings
     public bool HardwareDecoding { get; set; } = true;
     /// <summary>Carpeta donde se guardan los clips exportados; vacía o null, junto a su vídeo.</summary>
     public string? ClipFolder { get; set; }
-    /// <summary>Copiar al portapapeles cada clip exportado, para pegarlo en un chat o en Jira.</summary>
+    /// <summary>Copiar al portapapeles cada clip exportado, para pegarlo en un chat o en un reporte.</summary>
     public bool CopyClipToClipboard { get; set; } = true;
     /// <summary>Tamaño del clip ligero, en MB por segundo (vídeo y audio juntos).</summary>
     public double LightClipMegabytesPerSecond { get; set; } = 1;

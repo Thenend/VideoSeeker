@@ -128,7 +128,7 @@ public sealed class SpanishStrings : Strings
     public override string ClipFolder => "Carpeta de destino";
     public override string BesideEachVideo => "Junto a cada vídeo";
     public override string ClipFolderDialogTitle => "Carpeta para los clips exportados";
-    public override string ClipClipboardTip => "Como archivo, para pegarlo directamente en un chat, en Jira o en una carpeta.";
+    public override string ClipClipboardTip => "Como archivo, para pegarlo directamente en un chat, en un reporte o en una carpeta.";
     public override string ClipClipboard => "Copiar cada clip al portapapeles";
     public override string LightClipTip => "Megas por cada segundo de clip, con el audio. Nunca más que el vídeo original.";
     public override string LightClip => "Tamaño del clip ligero";
@@ -393,7 +393,7 @@ public sealed class SpanishStrings : Strings
     public override string CopyOriginal(string start) => $"Original sin recodificar · {start}";
     public override string CopyOriginalTip => "Copia directa: instantánea y sin pérdida, pero empieza en un keyframe";
     public override string LightClipMenu(string rate) => $"Ligero · {rate} MB/s";
-    public override string LightClipMenuTip => "MP4 (H.264 y AAC) para chats y Jira, como mucho 1080p";
+    public override string LightClipMenuTip => "MP4 (H.264 y AAC) para chats y reportes, como mucho 1080p";
     public override string StartsAtPreviousKeyframe => "empieza en el keyframe anterior";
     public override string ExactCut => "corte exacto";
     public override string StartsSecondsEarlier(string seconds) => $"empieza {seconds} s antes";
@@ -407,7 +407,7 @@ public sealed class SpanishStrings : Strings
     public override string ClipSaved => "Clip guardado";
     public override string ClipFailed => "No se pudo exportar el clip";
     public override string InFolder(string folder) => $"En {folder}";
-    public override string CopiedForChat => "Copiado al portapapeles: Ctrl + V lo pega en un chat o en Jira";
+    public override string CopiedForChat => "Copiado al portapapeles: Ctrl + V lo pega en un chat o en un reporte";
     public override string CopiedForFolder => "Copiado al portapapeles: Ctrl + V lo pega en un chat o en una carpeta";
     public override string CopyFailed => "No se pudo copiar al portapapeles";
     public override string Copy => "Copiar";

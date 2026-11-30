@@ -128,7 +128,7 @@ public sealed class FrenchStrings : Strings
     public override string ClipFolder => "Dossier de destination";
     public override string BesideEachVideo => "À côté de chaque vidéo";
     public override string ClipFolderDialogTitle => "Dossier des clips exportés";
-    public override string ClipClipboardTip => "Comme fichier, pour le coller directement dans un chat, dans Jira ou dans un dossier.";
+    public override string ClipClipboardTip => "Comme fichier, pour le coller directement dans un chat, dans un rapport de bug ou dans un dossier.";
     public override string ClipClipboard => "Copier chaque clip dans le presse-papiers";
     public override string LightClipTip => "Mégaoctets par seconde de clip, audio compris. Jamais plus que la vidéo d'origine.";
     public override string LightClip => "Taille du clip léger";
@@ -393,7 +393,7 @@ public sealed class FrenchStrings : Strings
     public override string CopyOriginal(string start) => $"Original sans réencodage · {start}";
     public override string CopyOriginalTip => "Copie directe : instantanée et sans perte, mais elle commence sur une image clé";
     public override string LightClipMenu(string rate) => $"Léger · {rate} Mo/s";
-    public override string LightClipMenuTip => "MP4 (H.264 et AAC) pour les chats et Jira, 1080p au maximum";
+    public override string LightClipMenuTip => "MP4 (H.264 et AAC) pour les chats et les rapports de bug, 1080p au maximum";
     public override string StartsAtPreviousKeyframe => "commence à l'image clé précédente";
     public override string ExactCut => "coupe exacte";
     public override string StartsSecondsEarlier(string seconds) => $"commence {seconds} s plus tôt";
@@ -407,7 +407,7 @@ public sealed class FrenchStrings : Strings
     public override string ClipSaved => "Clip enregistré";
     public override string ClipFailed => "Impossible d'exporter le clip";
     public override string InFolder(string folder) => $"Dans {folder}";
-    public override string CopiedForChat => "Copié dans le presse-papiers : Ctrl + V le colle dans un chat ou dans Jira";
+    public override string CopiedForChat => "Copié dans le presse-papiers : Ctrl + V le colle dans un chat ou dans un rapport de bug";
     public override string CopiedForFolder => "Copié dans le presse-papiers : Ctrl + V le colle dans un chat ou dans un dossier";
     public override string CopyFailed => "Impossible de copier dans le presse-papiers";
     public override string Copy => "Copier";

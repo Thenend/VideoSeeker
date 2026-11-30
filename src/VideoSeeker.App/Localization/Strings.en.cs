@@ -128,7 +128,7 @@ public sealed class EnglishStrings : Strings
     public override string ClipFolder => "Destination folder";
     public override string BesideEachVideo => "Next to each video";
     public override string ClipFolderDialogTitle => "Folder for exported clips";
-    public override string ClipClipboardTip => "As a file, to paste it straight into a chat, Jira or a folder.";
+    public override string ClipClipboardTip => "As a file, to paste it straight into a chat, a bug report or a folder.";
     public override string ClipClipboard => "Copy each clip to the clipboard";
     public override string LightClipTip => "Megabytes per second of clip, audio included. Never more than the original video.";
     public override string LightClip => "Light clip size";
@@ -393,7 +393,7 @@ public sealed class EnglishStrings : Strings
     public override string CopyOriginal(string start) => $"Original, no re-encoding · {start}";
     public override string CopyOriginalTip => "Direct copy: instant and lossless, but it starts at a keyframe";
     public override string LightClipMenu(string rate) => $"Light · {rate} MB/s";
-    public override string LightClipMenuTip => "MP4 (H.264 and AAC) for chats and Jira, 1080p at most";
+    public override string LightClipMenuTip => "MP4 (H.264 and AAC) for chats and bug reports, 1080p at most";
     public override string StartsAtPreviousKeyframe => "starts at the previous keyframe";
     public override string ExactCut => "exact cut";
     public override string StartsSecondsEarlier(string seconds) => $"starts {seconds} s earlier";
@@ -407,7 +407,7 @@ public sealed class EnglishStrings : Strings
     public override string ClipSaved => "Clip saved";
     public override string ClipFailed => "The clip couldn't be exported";
     public override string InFolder(string folder) => $"In {folder}";
-    public override string CopiedForChat => "Copied to the clipboard: Ctrl + V pastes it into a chat or Jira";
+    public override string CopiedForChat => "Copied to the clipboard: Ctrl + V pastes it into a chat or a bug report";
     public override string CopiedForFolder => "Copied to the clipboard: Ctrl + V pastes it into a chat or a folder";
     public override string CopyFailed => "Couldn't copy to the clipboard";
     public override string Copy => "Copy";

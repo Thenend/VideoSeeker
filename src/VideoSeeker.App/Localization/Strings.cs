@@ -247,7 +247,7 @@ public abstract class Strings
     public abstract string BesideEachVideo { get; }
     /// <summary>Carpeta para los clips exportados</summary>
     public abstract string ClipFolderDialogTitle { get; }
-    /// <summary>Como archivo, para pegarlo directamente en un chat, en Jira o en una carpeta.</summary>
+    /// <summary>Como archivo, para pegarlo directamente en un chat, en un reporte o en una carpeta.</summary>
     public abstract string ClipClipboardTip { get; }
     /// <summary>Copiar cada clip al portapapeles</summary>
     public abstract string ClipClipboard { get; }
@@ -756,7 +756,7 @@ public abstract class Strings
     public abstract string CopyOriginalTip { get; }
     /// <summary>Ligero · {rate} MB/s</summary>
     public abstract string LightClipMenu(string rate);
-    /// <summary>MP4 (H.264 y AAC) para chats y Jira, como mucho 1080p</summary>
+    /// <summary>MP4 (H.264 y AAC) para chats y reportes, como mucho 1080p</summary>
     public abstract string LightClipMenuTip { get; }
     /// <summary>empieza en el keyframe anterior</summary>
     public abstract string StartsAtPreviousKeyframe { get; }
@@ -784,7 +784,7 @@ public abstract class Strings
     public abstract string ClipFailed { get; }
     /// <summary>En {folder}</summary>
     public abstract string InFolder(string folder);
-    /// <summary>Copiado al portapapeles: Ctrl + V lo pega en un chat o en Jira</summary>
+    /// <summary>Copiado al portapapeles: Ctrl + V lo pega en un chat o en un reporte</summary>
     public abstract string CopiedForChat { get; }
     /// <summary>Copiado al portapapeles: Ctrl + V lo pega en un chat o en una carpeta</summary>
     public abstract string CopiedForFolder { get; }

@@ -128,7 +128,7 @@ public sealed class ItalianStrings : Strings
     public override string ClipFolder => "Cartella di destinazione";
     public override string BesideEachVideo => "Accanto a ogni video";
     public override string ClipFolderDialogTitle => "Cartella per le clip esportate";
-    public override string ClipClipboardTip => "Come file, per incollarlo direttamente in una chat, in Jira o in una cartella.";
+    public override string ClipClipboardTip => "Come file, per incollarlo direttamente in una chat, in una segnalazione o in una cartella.";
     public override string ClipClipboard => "Copia ogni clip negli appunti";
     public override string LightClipTip => "Megabyte per ogni secondo di clip, audio compreso. Mai più del video originale.";
     public override string LightClip => "Dimensione della clip leggera";
@@ -393,7 +393,7 @@ public sealed class ItalianStrings : Strings
     public override string CopyOriginal(string start) => $"Originale senza ricodifica · {start}";
     public override string CopyOriginalTip => "Copia diretta: istantanea e senza perdita, ma inizia su un keyframe";
     public override string LightClipMenu(string rate) => $"Leggera · {rate} MB/s";
-    public override string LightClipMenuTip => "MP4 (H.264 e AAC) per chat e Jira, al massimo 1080p";
+    public override string LightClipMenuTip => "MP4 (H.264 e AAC) per chat e segnalazioni, al massimo 1080p";
     public override string StartsAtPreviousKeyframe => "inizia al keyframe precedente";
     public override string ExactCut => "taglio esatto";
     public override string StartsSecondsEarlier(string seconds) => $"inizia {seconds} s prima";
@@ -407,7 +407,7 @@ public sealed class ItalianStrings : Strings
     public override string ClipSaved => "Clip salvata";
     public override string ClipFailed => "Impossibile esportare la clip";
     public override string InFolder(string folder) => $"In {folder}";
-    public override string CopiedForChat => "Copiato negli appunti: Ctrl + V lo incolla in una chat o in Jira";
+    public override string CopiedForChat => "Copiato negli appunti: Ctrl + V lo incolla in una chat o in una segnalazione";
     public override string CopiedForFolder => "Copiato negli appunti: Ctrl + V lo incolla in una chat o in una cartella";
     public override string CopyFailed => "Impossibile copiare negli appunti";
     public override string Copy => "Copia";

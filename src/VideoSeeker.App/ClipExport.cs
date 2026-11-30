@@ -13,7 +13,7 @@ public enum ClipPreset
     Exact,
     /// <summary>Copia directa, sin pérdida e instantánea, pero empieza en el keyframe en o antes del inicio.</summary>
     Copy,
-    /// <summary>H.264 + AAC en MP4, del tamaño elegido (≈1 MB/s), para chats y Jira.</summary>
+    /// <summary>H.264 + AAC en MP4, del tamaño elegido (≈1 MB/s), para chats y reportes.</summary>
     Light,
 }
 
@@ -510,7 +510,7 @@ public sealed class ClipExporter : IDisposable
         _ => ["-map", "0:V:0", "-map", "0:a?"],
     };
 
-    // MP4 con el índice al principio: se reproduce en el navegador (Jira, Slack) antes de descargarse entero.
+    // MP4 con el índice al principio: se reproduce en el navegador (chats, gestores de incidencias) antes de descargarse entero.
     private static IEnumerable<string> Muxer(string ext) => ext is ".mp4" or ".m4v" or ".mov" ? ["-movflags", "+faststart"] : [];
 
     private static IEnumerable<string> Encoders(string codec) => codec switch
