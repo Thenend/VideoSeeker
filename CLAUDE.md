@@ -1,6 +1,6 @@
 # Notas para agentes
 
-App de Windows (C# WPF + libmpv + motor de inspección propio con FFmpeg). Estado y decisiones: `docs/STATUS.md`; plan: `docs/PLAN.md`. Compilar: `README.md`. La interfaz está en seis idiomas (es, en, fr, de, it, pt-BR) y no nombra nunca otros programas. Ningún texto de la interfaz va escrito en el código ni en el XAML: se declara en `src/VideoSeeker.App/Localization/Strings.cs` y se escribe en los seis `Strings.<idioma>.cs` (en el código `S.Nombre`, en XAML `{l:Tr Nombre}`; ver `CONTRIBUTING.md`).
+App de Windows (C# WPF + libmpv + motor de inspección propio con FFmpeg). Estado y decisiones: `docs/STATUS.md`; plan: `docs/PLAN.md`. Compilar: `README.md`. Los textos públicos del repo (README, CONTRIBUTING, páginas de `docs/`, textos del zip) van en inglés; `README.es.md` es el README en español y se actualiza a la vez que `README.md`. La interfaz está en seis idiomas (es, en, fr, de, it, pt-BR) y no nombra nunca otros programas. Ningún texto de la interfaz va escrito en el código ni en el XAML: se declara en `src/VideoSeeker.App/Localization/Strings.cs` y se escribe en los seis `Strings.<idioma>.cs` (en el código `S.Nombre`, en XAML `{l:Tr Nombre}`; ver `CONTRIBUTING.md`).
 
 ## Autopruebas
 

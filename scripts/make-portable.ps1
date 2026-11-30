@@ -42,8 +42,8 @@ foreach ($leftover in 'data', 'datalocation.json') {
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }
 }
 
-Copy-Item (Join-Path $PSScriptRoot 'portable\LEEME.txt') $stage
-Copy-Item (Join-Path $PSScriptRoot 'portable\LICENCIAS.txt') $stage
+Copy-Item (Join-Path $PSScriptRoot 'portable\README.txt') $stage
+Copy-Item (Join-Path $PSScriptRoot 'portable\LICENSES.txt') $stage
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 Set-Content (Join-Path $stage 'VERSION.txt') $version -Encoding utf8
 

@@ -68,7 +68,7 @@ foreach ($leftover in 'data', 'datalocation.json') {
     $path = Join-Path $stage $leftover
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }
 }
-Copy-Item (Join-Path $PSScriptRoot 'portable\LICENCIAS.txt') $stage
+Copy-Item (Join-Path $PSScriptRoot 'portable\LICENSES.txt') $stage
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 
 # Manifiesto con la identidad y la versión, e iconos.

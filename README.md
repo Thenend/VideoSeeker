@@ -1,65 +1,133 @@
 # VideoSeeker
 
-Reproductor ligero de vídeos locales para Windows: arranque rápido, soporte para los formatos habituales (MKV, MP4, AVI; H.264, HEVC, AV1; AC3, DTS…) y sistemas ágiles de bookmarks y scrubbing para navegar e inspeccionar cualquier parte del vídeo.
+**English** · [Español](README.es.md)
 
-La interfaz está en español, inglés, francés, alemán, italiano y portugués de Brasil: por defecto, en el idioma de Windows; se cambia en Ajustes → General → Idioma.
+A lightweight video player for Windows, built for reviewing recordings, gameplay, animation or any video you want to examine closely, frame by frame. It starts fast, plays the usual formats without installing codecs, and gives you quick ways to move around a video: instant frame stepping in both directions, a zoomable timeline, region bookmarks and side-by-side comparison of two videos.
 
-Es gratis y de código abierto (GPL v3). Si te resulta útil, puedes apoyar su desarrollo con el botón **Apoyar** que hay abajo en Ajustes o con el botón **Sponsor** de esta página.
+<a href="https://apps.microsoft.com/detail/9N1XLG37QHWQ?mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get it from Microsoft" width="200"></a>
 
-> *English:* VideoSeeker is a lightweight, free and open source (GPL v3) video player for Windows, built for frame-accurate inspection: fast scrubbing, bookmarks and regions, zoomed ranges and loops. The interface is available in English, Spanish, French, German, Italian and Brazilian Portuguese: it follows the Windows language by default and can be changed in Settings → General → Language. If you find it useful, you can support it with the **Support** button at the bottom of Settings or the **Sponsor** button on this page.
+Free and open source (GPL v3). No ads, no accounts, no data collection.
 
-## Descargar
+## Features
 
-Descarga el zip de la [última versión](https://github.com/Thenend/VideoSeeker/releases/latest), descomprímelo y abre `VideoSeeker.exe`. No se instala ni pide permisos de administrador; funciona en Windows 10/11 de 64 bits. Si Windows avisa al abrirlo («Windows protegió su PC»), pulsa «Más información» > «Ejecutar de todas formas».
+**Playback**
+- Plays MKV, MP4, AVI, MOV, WebM and other common files with H.264, HEVC, AV1 or VP9 video and AAC, AC3, DTS and similar audio, with nothing else to install. Several audio and subtitle tracks, with a preferred language for each.
+- Speed from −20× to 20× (negative plays in reverse), changed from the speed button, with the mouse wheel over the video or with J / K / L.
+- Separate loops for the whole video and for the zoomed range.
+- Fullscreen with no interface: the controls float in when you move the mouse to the bottom, or stay pinned with Tab.
+- Back and forward through the videos you have opened, like browser tabs, with the arrows next to *Open video*, the mouse side buttons or the browser keys. Each video reopens where you left it.
 
-*English:* download the zip from the [latest release](https://github.com/Thenend/VideoSeeker/releases/latest), unzip it and run `VideoSeeker.exe` (Windows 10/11 x64, no installation needed).
+**Frame-accurate inspection**
+- Up / Down (or `,` / `.`) step one frame instantly, forwards and backwards: nearby frames are kept in a cache on the graphics card, so going back never waits for the decoder.
+- Drag over the image to scrub frame by frame. Dragging the seek bar always shows the exact frame, even on heavy 4K files.
+- Exact frame number and time, as `01:23.456` or as a `hh:mm:ss:ff` timecode.
+- Hover over either bar to see a thumbnail of the frame at that point without going there.
 
-## Compilar y ejecutar
+**Zoom bar**
+- Right-drag on the seek bar (or press Z, or Ctrl + mouse wheel) to open a second bar with just that range, with a tick for every frame.
+- Set the range to the exact frame with I / O, measure it in seconds and frames, and loop it smoothly straight from the cache (Shift + R).
+- Optionally, fill the zoom bar with a strip of thumbnails of the frames in the range.
 
-Requisitos: Windows 10/11 x64 y .NET SDK 10.
+**Bookmarks**
+- Every bookmark is a named region (from a single frame upwards). Press B to create one from the zoomed range or the current frame, then drag its ends on either bar to adjust it.
+- Give each one a label (with its own name and color) or just a color, so they are easy to tell apart. Filter and search by label in the bookmarks panel.
+- Bookmarks panel (Ctrl + B) with thumbnails and a search box, for this video or for every video; keys 1–9 and 0 jump to the first ten, `[` and `]` to the previous and next.
+- Collections: separate sets of bookmarks (for example *Work* and *Personal*), switched from the panel.
+- Share them: export a video's bookmarks next to the video, or a whole collection, and drag the file onto another VideoSeeker to merge it.
+- App-wide undo and redo (Ctrl + Z / Ctrl + Y), even for changes made to other videos.
 
-```powershell
-pwsh scripts/fetch-deps.ps1                                  # descarga libmpv en deps/
-dotnet publish src/VideoSeeker.App -c Release -o out/app     # compila con ReadyToRun
-out/app/VideoSeeker.exe "ruta\al\video.mkv"
-```
+**Compare two videos**
+- Drag a second video onto an edge of the window (or press Ctrl + Shift + O) to open it alongside the first. You can also compare with another part of the same video or with a bookmark.
+- Sync them (Ctrl + L) and they move together frame by frame, including while playing, even with different frame rates. Hold Alt to move just one of them.
+- Wipe view (W): both videos in the same place with a line you drag to see more of one or the other.
+- Export a clip of both videos, side by side, in a single MP4.
 
-Los datos (ajustes, posición de cada vídeo) se guardan en `out/app/data/`; el botón de carpeta de la app la abre.
+**Export clips**
+- Ctrl + M exports the zoomed range or a bookmark as a clip, in the background: exact original (same codec, cut at the exact frame), direct copy without re-encoding (instant, starts at a keyframe) or light MP4 for sharing.
+- *At another speed…*: slow motion or fast motion, with a small looping preview, with or without sound (the sound keeps its pitch). Only real frames, nothing invented.
 
-## Versión portable
+**And also**
+- Interface in English, Spanish, French, German, Italian and Brazilian Portuguese. It follows the Windows language by default; change it in Settings → General → Language.
+- Settings window (Ctrl + ,) with jump lengths, wheel behaviour, time format, bookmark colors, preferred languages, frame cache size, hardware decoding, clip size and data folder. Every change applies at once.
+- Can be set as the default video player from Settings, with no administrator rights.
 
-```powershell
-pwsh scripts/make-portable.ps1     # out/dist/VideoSeeker-<fecha>-<commit>-win-x64.zip
-```
+## Download
 
-Zip autocontenido (incluye .NET, libmpv y FFmpeg) para otro PC con Windows 10/11 x64: se descomprime y se ejecuta, sin instalar ni permisos de administrador. Instrucciones para el usuario en `scripts/portable/LEEME.txt` (van dentro del zip).
+- **Microsoft Store** (recommended): [VideoSeeker in the Microsoft Store](https://apps.microsoft.com/detail/9N1XLG37QHWQ). Installs and updates by itself. Installed from the Store, VideoSeeker asks once, on the fifth day you open a video with it, whether you'd like to rate it, using the Store's own dialog.
+- **Portable zip**: from the [releases page](https://github.com/Thenend/VideoSeeker/releases/latest). Unzip it and run `VideoSeeker.exe`: no installation and no administrator rights. If Windows warns you when opening it ("Windows protected your PC"), click "More info" → "Run anyway". The zip can be older than the Store version.
 
-## Microsoft Store
+Requirements: Windows 10 or 11, 64-bit, and a graphics card with DirectX 11 (any recent Intel, AMD or NVIDIA).
 
-```powershell
-pwsh scripts/make-msix.ps1         # out/msix/VideoSeeker-<versión>-x64.msix
-```
+## Keyboard and mouse
 
-Paquete MSIX para la Store (la Store lo firma). Cómo publicarlo y qué cambia en la app instalada así: [docs/TIENDA.md](docs/TIENDA.md).
-
-## Atajos (fase 1)
-
-| Acción | Tecla / ratón |
+| Action | Keys / mouse |
 | --- | --- |
-| Reproducir / pausar | Espacio, K, clic en el vídeo |
-| Frame siguiente / anterior | ↑ / ↓, o arrastrar a derecha / izquierda sobre la imagen |
-| Saltar 5 s (Shift 1 s, Alt 30 s) | ← / →, rueda sobre la barra principal (con Shift / Alt, igual) |
-| Pantalla completa | F, Enter, doble clic en el vídeo (Esc para salir) |
-| Silenciar | M |
-| Cambiar pista de audio / subtítulos | A / S |
-| Abrir vídeo | Ctrl + O, arrastrar a la ventana |
+| Play / pause | Space, K, click on the video |
+| Next / previous frame | ↑ / ↓, `.` / `,`, or drag right / left over the image |
+| Jump 5 s (Shift: 1 s, Alt: 30 s) | ← / →, mouse wheel over the seek bar |
+| Reverse / faster / pause | J / L / K (hold K and press J or L for single frames) |
+| Speed | Wheel over the video or the speed button; middle click resets to 1× |
+| Start / last frame | Home / End |
+| Fullscreen | F, Enter, double-click on the video (Esc to leave; Tab pins the controls) |
+| Mute · audio track · subtitles | M · A · S |
+| Open a video | Ctrl + O, or drag it onto the window |
+| Previous / next video | Mouse side buttons, or the arrows next to *Open video* |
+| Zoom into a range | Right-drag on a bar, Z (±5 s), Ctrl + wheel on a bar |
+| Range start / end at the current frame | I / O (Shift + I / O go there; Alt + X clears) |
+| Loop the video · loop the range | R · Shift + R |
+| New bookmark | B |
+| Rename · delete · undo · redo | F2 · Delete · Ctrl + Z · Ctrl + Y |
+| Go to bookmark | 1–9, 0 · `[` / `]` (or Page Up / Page Down) |
+| Bookmarks panel · search | Ctrl + B · Ctrl + F |
+| Hide bookmark marks | Ctrl + Shift + B |
+| Label on the selected bookmark | Alt + 1–9 |
+| Export clip · clip of both videos | Ctrl + M · Ctrl + Shift + M |
+| Compare with another video · sync · wipe | Ctrl + Shift + O · Ctrl + L · W |
+| Settings | Ctrl + , |
 
-Plan completo en [docs/PLAN.md](docs/PLAN.md).
+## Your data
 
-## Licencia
+Settings, bookmarks and the position of each video are saved as JSON files only on your PC: in a `data` folder next to the program in the portable version, or in the app's own folder when installed from the Store. Settings → General shows where it is and lets you move it. VideoSeeker does not connect to the internet on its own; see the [privacy policy](https://thenend.github.io/VideoSeeker/privacidad/).
 
-VideoSeeker es software libre: puedes usarlo, copiarlo, modificarlo y redistribuirlo bajo los términos de la [GNU GPL v3](LICENSE) o posterior. Usa [mpv](https://mpv.io) y [FFmpeg](https://ffmpeg.org), que también son GPL; el detalle de los componentes de terceros está en [scripts/portable/LICENCIAS.txt](scripts/portable/LICENCIAS.txt).
+## Build from source
 
-## Colaborar y forks
+Requirements: Windows 10/11 x64 and the .NET 10 SDK. Visual Studio is not needed.
 
-Las mejoras son bienvenidas: abre un issue o un pull request. Si haces un fork, lee [CONTRIBUTING.md](CONTRIBUTING.md): te pedimos un pequeño favor sobre el botón **Apoyar**.
+```powershell
+pwsh scripts/fetch-deps.ps1                                  # downloads libmpv and FFmpeg into deps/
+dotnet publish src/VideoSeeker.App -c Release -o out/app     # builds with ReadyToRun
+out/app/VideoSeeker.exe "path\to\video.mkv"
+```
+
+Packaging:
+
+```powershell
+pwsh scripts/make-portable.ps1     # out/dist/VideoSeeker-<date>-<commit>-win-x64.zip (self-contained)
+pwsh scripts/make-msix.ps1         # out/msix/VideoSeeker-<version>-x64.msix (the Store signs it)
+```
+
+Self-tests: `pwsh scripts/selftest.ps1` builds into `out\selftest` and runs the app's built-in tests with their own test data (`-Full` runs all of them). They open a window on the desktop while they run.
+
+Code layout:
+
+| Folder | What it holds |
+| --- | --- |
+| `src/VideoSeeker.App` | The WPF app: window, bars, bookmarks, settings, clip export, translations (`Localization/`) |
+| `src/VideoSeeker.Playback` | Playback through libmpv |
+| `src/VideoSeeker.Inspect` | The inspection engine: FFmpeg decoding into a Direct3D 11 frame cache, frame index, thumbnails |
+| `scripts/` | Dependencies, packaging, self-tests |
+| `docs/` | Support and privacy pages, icon, and the development notes |
+
+The development notes (`docs/STATUS.md`, `docs/PLAN.md`) and the code comments are in Spanish.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), which also includes a small request if you fork the project.
+
+## Support
+
+VideoSeeker is free. If you find it useful, you can support it with the **Support** button at the bottom of Settings, or the **Sponsor** button on this page. Both lead to the [support page](https://thenend.github.io/VideoSeeker/apoyar/).
+
+## License
+
+VideoSeeker is free software: you can use, copy, modify and redistribute it under the terms of the [GNU GPL v3](LICENSE) or later. It uses [mpv](https://mpv.io) and [FFmpeg](https://ffmpeg.org), which are also GPL; third-party components are listed in [scripts/portable/LICENSES.txt](scripts/portable/LICENSES.txt).

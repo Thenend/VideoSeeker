@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Apoyar VideoSeeker</title>
-<meta name="description" content="VideoSeeker es un reproductor de vídeo gratis y de código abierto. Si te resulta útil, puedes apoyar su desarrollo.">
+<title>Support VideoSeeker</title>
+<meta name="description" content="VideoSeeker is a free and open source video player. If you find it useful, you can support its development.">
 <link rel="icon" href="../icono/VideoSeeker.svg" type="image/svg+xml">
 <style>
-  /* Los mismos colores que la app: fondo oscuro sobrio y el azul de acento. */
+  /* Same colours as the app: understated dark background and the blue accent. */
   :root {
     --bg: #16181C;
     --card: #1F2228;
@@ -63,56 +63,57 @@
 <main>
   <header>
     <img src="../icono/VideoSeeker.svg" alt="">
-    <h1 data-t="title">Apoyar VideoSeeker</h1>
-    <p class="lead" data-t="lead">VideoSeeker es gratis y de código abierto. Si te resulta útil y quieres invitarme a un café, aquí tienes cómo. ¡Muchas gracias!</p>
+    <h1 data-t="title">Support VideoSeeker</h1>
+    <p class="lead" data-t="lead">VideoSeeker is free and open source. If you find it useful and would like to buy me a coffee, here is how. Thank you so much!</p>
   </header>
 
-  <h2 data-t="donate">Donar</h2>
+  <h2 data-t="donate">Donate</h2>
   <div class="methods" id="methods"></div>
 
-  <h2 data-t="otherTitle">Otras formas de ayudar</h2>
+  <h2 data-t="otherTitle">Other ways to help</h2>
   <div class="others">
-    <div data-t="star"><b>Dale una estrella</b> al proyecto en <a href="https://github.com/Thenend/VideoSeeker">GitHub</a>: ayuda a que otros lo encuentren.</div>
-    <div data-t="bugs"><b>Avisa de fallos o propón ideas</b> abriendo un <a href="https://github.com/Thenend/VideoSeeker/issues">issue</a>.</div>
-    <div data-t="share"><b>Cuéntaselo</b> a quien trabaje revisando vídeos fotograma a fotograma.</div>
+    <div data-t="star"><b>Star the project</b> on <a href="https://github.com/Thenend/VideoSeeker">GitHub</a>: it helps others find it.</div>
+    <div data-t="bugs"><b>Report bugs or suggest ideas</b> by opening an <a href="https://github.com/Thenend/VideoSeeker/issues">issue</a>.</div>
+    <div data-t="share"><b>Tell someone</b> who reviews videos frame by frame.</div>
   </div>
 
   <footer>
-    <a href="https://github.com/Thenend/VideoSeeker" data-t="back">VideoSeeker en GitHub</a> ·
-    <button class="lang" id="lang" type="button">English</button>
+    <a href="https://github.com/Thenend/VideoSeeker" data-t="back">VideoSeeker on GitHub</a> ·
+    <button class="lang" id="lang" type="button">Español</button>
   </footer>
 </main>
 
 <script>
-  // Métodos de pago: para añadir, quitar o cambiar uno basta con editar esta lista.
-  // Los que tengan la url vacía no se muestran.
+  // Payment methods: to add, remove or change one, just edit this list.
+  // Entries with an empty url are not shown.
   const METHODS = [
     { name: "Ko-fi", url: "", es: "Un café o lo que quieras, con tarjeta o PayPal", en: "A coffee or any amount, by card or PayPal" },
     { name: "PayPal", url: "https://paypal.me/thenend", es: "Donación directa por PayPal", en: "Direct donation via PayPal" },
     { name: "GitHub Sponsors", url: "", es: "Apoyo mensual o puntual desde tu cuenta de GitHub", en: "Monthly or one-time support from your GitHub account" },
   ];
 
+  // The page is written in English; Spanish is shown when the browser prefers it.
   const TEXT = {
-    en: {
-      title: "Support VideoSeeker",
-      lead: "VideoSeeker is free and open source. If you find it useful and would like to buy me a coffee, here is how. Thank you so much!",
-      donate: "Donate",
-      otherTitle: "Other ways to help",
-      star: '<b>Star the project</b> on <a href="https://github.com/Thenend/VideoSeeker">GitHub</a>: it helps others find it.',
-      bugs: '<b>Report bugs or suggest ideas</b> by opening an <a href="https://github.com/Thenend/VideoSeeker/issues">issue</a>.',
-      share: "<b>Tell someone</b> who reviews videos frame by frame.",
-      back: "VideoSeeker on GitHub",
-      empty: "Donation options are coming soon.",
-      other: "Español",
+    es: {
+      title: "Apoyar VideoSeeker",
+      lead: "VideoSeeker es gratis y de código abierto. Si te resulta útil y quieres invitarme a un café, aquí tienes cómo. ¡Muchas gracias!",
+      donate: "Donar",
+      otherTitle: "Otras formas de ayudar",
+      star: '<b>Dale una estrella</b> al proyecto en <a href="https://github.com/Thenend/VideoSeeker">GitHub</a>: ayuda a que otros lo encuentren.',
+      bugs: '<b>Avisa de fallos o propón ideas</b> abriendo un <a href="https://github.com/Thenend/VideoSeeker/issues">issue</a>.',
+      share: "<b>Cuéntaselo</b> a quien trabaje revisando vídeos fotograma a fotograma.",
+      back: "VideoSeeker en GitHub",
+      empty: "Muy pronto habrá aquí formas de donar.",
+      other: "English",
     },
   };
-  const ES = {};
-  document.querySelectorAll("[data-t]").forEach(el => ES[el.dataset.t] = el.innerHTML);
-  ES.empty = "Muy pronto habrá aquí formas de donar.";
-  ES.other = "English";
-  TEXT.es = ES;
+  const EN = {};
+  document.querySelectorAll("[data-t]").forEach(el => EN[el.dataset.t] = el.innerHTML);
+  EN.empty = "Donation options are coming soon.";
+  EN.other = "Español";
+  TEXT.en = EN;
 
-  let lang = (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
+  let lang = (navigator.language || "en").toLowerCase().startsWith("es") ? "es" : "en";
 
   function render() {
     const t = TEXT[lang];

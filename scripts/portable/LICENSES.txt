@@ -1,0 +1,38 @@
+VideoSeeker
+===========
+
+VideoSeeker is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed WITHOUT ANY WARRANTY. The full text of the license
+is in LICENSE.txt.
+
+  Source code: https://github.com/Thenend/VideoSeeker
+
+
+Third-party components included in VideoSeeker
+==============================================
+
+libmpv (mpv\libmpv-2.dll)
+  mpv player, build from shinchiro/mpv-winbuild-cmake
+  (version 20261021, git e471496c56).
+  License: GPL v2 or later (this build includes GPL parts).
+  Source code: https://github.com/mpv-player/mpv
+               https://github.com/shinchiro/mpv-winbuild-cmake
+
+FFmpeg (ffmpeg\ folder)
+  "full_build-shared" build from gyan.dev (version 9.0.2).
+  License: GPL v3 (this build includes GPL parts).
+  Source code: https://ffmpeg.org/download.html
+               https://www.gyan.dev/ffmpeg/builds/
+
+.NET and WPF (the other Microsoft DLLs)
+  License: MIT. https://github.com/dotnet/runtime  https://github.com/dotnet/wpf
+
+FFmpeg.AutoGen (LGPL v3), Vortice.Windows (MIT),
+SharpGen.Runtime (MIT), System.IO.Hashing (MIT).
+
+Full license texts:
+  GPL v2: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+  GPL v3: https://www.gnu.org/licenses/gpl-3.0.html
+  MIT:    https://opensource.org/license/mit
