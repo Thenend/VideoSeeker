@@ -21,6 +21,9 @@ Gratis y de código abierto (GPL v3). Sin anuncios, sin cuentas y sin recogida d
 - Ctrl + E abre arriba, a lo ancho de la ventana, una tira con las subcarpetas y los vídeos de la carpeta del vídeo abierto, los más recientes primero (o por nombre o tamaño). Un clic en uno lo reproduce; Ctrl + Re Pág / Av Pág van al vídeo anterior / siguiente de la carpeta, también con la tira cerrada.
 - Miniaturas que enseñan algo, no el primer frame: VideoSeeker mira varios frames de cada vídeo y descarta los negros, blancos o planos. Se hacen en segundo plano a la mínima prioridad, sin afectar a la reproducción, y se guardan para la próxima vez.
 - Cada tarjeta enseña la duración, hasta dónde lo viste y cuántos bookmarks tiene; el vídeo abierto va recuadrado. Arrastra una tarjeta a la ventana para comparar, o usa el botón derecho para comparar, copiar el archivo o mostrarlo en el Explorador.
+- Mueve el ratón por una miniatura para echar un vistazo al vídeo: diez frames del principio al final, que se hacen la primera vez y se guardan.
+- Elige tú la miniatura de un vídeo: botón derecho en la imagen y *Usar este frame como miniatura del vídeo*. Se mantiene aunque renombres o muevas el archivo.
+- Un buscador para filtrar la carpeta por nombre y un desplegable con tus unidades y carpetas recientes.
 
 **Inspección frame a frame**
 - ↑ / ↓ (o `,` / `.`) avanzan o retroceden un frame al instante: los frames cercanos se guardan en una caché en la tarjeta gráfica, así que ir hacia atrás no espera al decodificador.
@@ -78,7 +81,7 @@ Requisitos: Windows 10 u 11 de 64 bits y una tarjeta gráfica con DirectX 11 (cu
 | Abrir un vídeo | Ctrl + O, o arrastrarlo a la ventana |
 | Atrás / adelante por los vídeos abiertos | Botones laterales del ratón, o las flechas junto a *Abrir vídeo* |
 | Explorador de carpetas · vídeo anterior / siguiente de la carpeta | Ctrl + E · Ctrl + Re Pág / Av Pág |
-| En el explorador de carpetas: carpeta de arriba · releer | Retroceso o Alt + ↑ · F5 |
+| En el explorador de carpetas: carpeta de arriba · releer · buscar | Retroceso o Alt + ↑ · F5 · Ctrl + F |
 | Ampliar un tramo | Arrastrar con el botón derecho en una barra, Z (±5 s), Ctrl + rueda en una barra |
 | Inicio / fin del tramo en el frame actual | I / O (Shift + I / O van a ellos; Alt + X lo quita) |
 | Bucle del vídeo · bucle del tramo | R · Shift + R |
