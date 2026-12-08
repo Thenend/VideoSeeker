@@ -253,9 +253,9 @@ public partial class MainWindow
                     && videoMenu.Any(h => h == $"Exportar clip de «{zoneName}»")
                     && videoMenu.Any(h => h.StartsWith("Ampliar")),
                 $"menú de la imagen: {string.Join(" | ", videoMenu)}");
-            // Cada opción lleva su dibujo para reconocerla sin leerla, salvo el panel (la marca ya lo distingue).
+            // Cada opción lleva su dibujo para reconocerla sin leerla, salvo el panel y el explorador de carpetas (la marca ya los distingue).
             var noIcon = BuildVideoMenu()!.Items.OfType<System.Windows.Controls.MenuItem>()
-                .Where(i => (MenuIcon.GetGlyph(i) == null) != ((string)i.Header == S.BookmarksPanel)).Select(i => (string)i.Header).ToList();
+                .Where(i => (MenuIcon.GetGlyph(i) == null) != ((string)i.Header == S.BookmarksPanel || (string)i.Header == S.FolderStripMenu)).Select(i => (string)i.Header).ToList();
             Check(noIcon.Count == 0, $"iconos del menú de la imagen (sobran o faltan en: {string.Join(" | ", noIcon)})");
 
             // Ojo: ocultar y volver a mostrar las marcas.
@@ -544,7 +544,7 @@ public partial class MainWindow
         PromptNewLabel(null, null);
         mouse.X = Math.Clamp(mouse.X, 0, Math.Max(0, RootGrid.ActualWidth - PopupWidth(NamePopup, 276)));
         var at = NamePopup.PlacementRectangle;
-        check(ReferenceEquals(NamePopup.PlacementTarget, Content) && !at.IsEmpty && (at.Location - mouse).Length < 20,
+        check(ReferenceEquals(NamePopup.PlacementTarget, RootGrid) && !at.IsEmpty && (at.Location - mouse).Length < 20,
             $"«Nueva etiqueta…» desde un menú abre el cuadro junto al ratón ({(at.IsEmpty ? "sin punto" : $"{at.X:0},{at.Y:0}")}; ratón {mouse.X:0},{mouse.Y:0}; " +
             $"ancla {NamePopup.PlacementTarget?.GetType().Name})");
         NameBox.Text = "Boss";
