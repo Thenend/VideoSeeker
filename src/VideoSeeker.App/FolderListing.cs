@@ -94,7 +94,7 @@ public sealed class FolderItem : INotifyPropertyChanged
             if (Math.Abs(_progress - value) < 1e-4)
                 return;
             _progress = value;
-            Changed(nameof(Progress), nameof(ProgressVisibility));
+            Changed(nameof(Progress), nameof(ProgressVisibility), nameof(ProgressWidth), nameof(RestWidth));
         }
     }
 
@@ -133,6 +133,8 @@ public sealed class FolderItem : INotifyPropertyChanged
     public string BookmarksText => _bookmarks.ToString(CultureInfo.InvariantCulture);
     public Visibility BookmarksVisibility => _bookmarks > 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ProgressVisibility => _progress > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public GridLength ProgressWidth => new(_progress, GridUnitType.Star);
+    public GridLength RestWidth => new(1 - _progress, GridUnitType.Star);
     public Visibility LetterVisibility => _letter != null ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Nombre, fecha y tamaño; resolución y fps si se saben; y por qué no hay miniatura si no la hay.</summary>
