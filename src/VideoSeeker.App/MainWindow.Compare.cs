@@ -229,6 +229,7 @@ public partial class MainWindow
             _engine.CacheShare = 1;
         // Fuera de la vista, la ventana nativa de B se oculta al momento; mpv y el motor se cierran después.
         ApplyCompareLayout();
+        MarkFolderCurrent();
         _ = pane.CloseAsync(immediate);
     }
 
@@ -788,6 +789,7 @@ public partial class MainWindow
     /// <summary>El candado, el desfase y si B queda fuera.</summary>
     private void UpdateCompareUi()
     {
+        MarkFolderCurrent();
         if (!_compareUiBuilt || _compare is not { } pane || _sync is not { } sync)
             return;
         // Con Alt pulsado se ve abierto y el desfase, el de ahora y apagado.

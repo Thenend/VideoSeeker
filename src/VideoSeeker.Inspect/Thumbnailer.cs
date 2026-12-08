@@ -27,8 +27,15 @@ public sealed unsafe class Thumbnailer : IDisposable
     private const double ContinueWithin = 2.0;
 
     public string Path { get; }
+    /// <summary>Duración del contenedor en segundos (0 si no la dice).</summary>
+    public double Duration { get; }
+    /// <summary>Tamaño de la imagen (en píxeles del archivo) y frames por segundo (0 si no se saben).</summary>
+    public int VideoWidth { get; }
+    public int VideoHeight { get; }
+    public double FrameRate { get; }
 
-    public Thumbnailer(string path)
+    /// <param name="threads">Hilos del decodificador: pocos, va en segundo plano y no debe quitárselos a la reproducción.</param>
+    public Thumbnailer(string path, int threads = 4)
     {
         Path = path;
         var format = (AVFormatContext*)null;
@@ -46,7 +53,7 @@ public sealed unsafe class Thumbnailer : IDisposable
         _codec = ffmpeg.avcodec_alloc_context3(decoder);
         FFmpegLib.Check(ffmpeg.avcodec_parameters_to_context(_codec, stream->codecpar), "avcodec_parameters_to_context");
         // Pocos hilos: va en segundo plano y no debe quitárselos a la reproducción ni al motor.
-        _codec->thread_count = 4;
+        _codec->thread_count = Math.Max(1, threads);
         FFmpegLib.Check(ffmpeg.avcodec_open2(_codec, decoder, null), "avcodec_open2");
 
         _frame = ffmpeg.av_frame_alloc();
@@ -58,6 +65,57 @@ public sealed unsafe class Thumbnailer : IDisposable
         _startOffset = _format->start_time == ffmpeg.AV_NOPTS_VALUE ? 0 : _format->start_time / (double)ffmpeg.AV_TIME_BASE;
         var rate = stream->avg_frame_rate.num > 0 ? stream->avg_frame_rate : stream->r_frame_rate;
         _frameDuration = rate.num > 0 && rate.den > 0 ? 1 / ffmpeg.av_q2d(rate) : 1 / 30.0;
+        Duration = _format->duration > 0 ? _format->duration / (double)ffmpeg.AV_TIME_BASE
+            : stream->duration > 0 ? stream->duration * ffmpeg.av_q2d(_timeBase) : 0;
+        VideoWidth = stream->codecpar->width;
+        VideoHeight = stream->codecpar->height;
+        FrameRate = rate.num > 0 && rate.den > 0 ? ffmpeg.av_q2d(rate) : 0;
+    }
+
+    /// <summary>
+    /// El keyframe que hay en o antes de "time" (el más cercano por detrás), escalado a "width" de ancho: se decodifica
+    /// un solo frame, sin los que van detrás de él hasta el instante (para miniaturas de un vídeo entero, donde da igual
+    /// unos segundos: en un vídeo con keyframes cada 10 s, uno en vez de cientos). Null si no se pudo.
+    /// </summary>
+    public (byte[] Pixels, int Width, int Height)? GrabKeyframe(double time, int width, CancellationToken token)
+    {
+        _lastTarget = double.NaN;
+        ffmpeg.av_frame_unref(_ahead);
+        _aheadValid = false;
+        var ts = (long)Math.Floor((Math.Max(0, time) + _startOffset) / ffmpeg.av_q2d(_timeBase));
+        if (ffmpeg.av_seek_frame(_format, _stream, ts, ffmpeg.AVSEEK_FLAG_BACKWARD) < 0)
+            ffmpeg.av_seek_frame(_format, _stream, ts, 0);
+        ffmpeg.avcodec_flush_buffers(_codec);
+        _eof = false;
+        try
+        {
+            // El primer paquete de keyframe del vídeo (tras buscar suele ser el primero que llega) y, enseguida, el final:
+            // así el decodificador lo suelta sin esperar a más paquetes (con varios hilos se queda alguno dentro).
+            for (var read = 0; read < 2000; read++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (ffmpeg.av_read_frame(_format, _packet) < 0)
+                    return null;
+                var key = _packet->stream_index == _stream && (_packet->flags & ffmpeg.AV_PKT_FLAG_KEY) != 0;
+                if (key)
+                    ffmpeg.avcodec_send_packet(_codec, _packet);
+                ffmpeg.av_packet_unref(_packet);
+                if (key)
+                    break;
+            }
+            ffmpeg.avcodec_send_packet(_codec, null);
+            ffmpeg.av_frame_unref(_kept);
+            if (ffmpeg.avcodec_receive_frame(_codec, _frame) != 0)
+                return null;
+            ffmpeg.av_frame_move_ref(_kept, _frame);
+            return Convert(_kept, width);
+        }
+        finally
+        {
+            // Tras vaciarlo, el decodificador no acepta más paquetes hasta reiniciarlo.
+            ffmpeg.avcodec_flush_buffers(_codec);
+            _eof = true;
+        }
     }
 
     /// <summary>

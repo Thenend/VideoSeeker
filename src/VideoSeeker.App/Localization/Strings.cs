@@ -968,4 +968,49 @@ public abstract class Strings
 
     /// <summary>Nombre de un idioma de audio o subtítulos (por su código de Data.Languages).</summary>
     public abstract string LanguageName(string code);
+
+    // ---- Explorador de carpetas ----
+
+    /// <summary>Explorador de carpetas (Ctrl + E)</summary>
+    public abstract string FolderStripTip { get; }
+    /// <summary>Explorador de carpetas</summary>
+    public abstract string FolderStripMenu { get; }
+    /// <summary>Carpeta de arriba (Retroceso)</summary>
+    public abstract string FolderUpTip { get; }
+    /// <summary>Ordenar los vídeos</summary>
+    public abstract string FolderSortTip { get; }
+    /// <summary>Fecha de modificación</summary>
+    public abstract string FolderSortDate { get; }
+    /// <summary>Nombre</summary>
+    public abstract string FolderSortName { get; }
+    /// <summary>Tamaño</summary>
+    public abstract string FolderSortSize { get; }
+    /// <summary>Ascendente</summary>
+    public abstract string FolderSortAscending { get; }
+    /// <summary>Descendente</summary>
+    public abstract string FolderSortDescending { get; }
+    /// <summary>Abrir otra carpeta…</summary>
+    public abstract string FolderBrowse { get; }
+    /// <summary>Abrir otra carpeta</summary>
+    public abstract string FolderBrowseTitle { get; }
+    /// <summary>Cerrar (Ctrl + E)</summary>
+    public abstract string FolderCloseTip { get; }
+    /// <summary>No hay vídeos en esta carpeta</summary>
+    public abstract string FolderEmpty { get; }
+    /// <summary>No se puede abrir esta carpeta</summary>
+    public abstract string FolderUnavailable { get; }
+    /// <summary>«{name}» ya no está: se muestra la carpeta de arriba</summary>
+    public abstract string FolderGone(string name);
+    /// <summary>No hay más vídeos en la carpeta</summary>
+    public abstract string FolderNoMoreVideos { get; }
+    /// <summary>Solo en la nube: sin miniatura para no descargarlo</summary>
+    public abstract string FolderCloudTip { get; }
+    /// <summary>No se puede leer</summary>
+    public abstract string FolderUnreadableTip { get; }
+    /// <summary>Arrastra para cambiar el tamaño de las miniaturas (doble clic: el normal). También Ctrl + rueda</summary>
+    public abstract string FolderGripTip { get; }
+    /// <summary>Mostrar en el Explorador</summary>
+    public abstract string FolderShowInExplorer { get; }
+    /// <summary>Comparar con este vídeo</summary>
+    public abstract string CompareWithThisFile { get; }
 }

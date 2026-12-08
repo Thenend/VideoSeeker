@@ -538,4 +538,28 @@ public sealed class FrenchStrings : Strings
         "vie" => "Vietnamien",
         _ => code,
     };
+
+    // ---- Explorador de carpetas ----
+
+    public override string FolderStripTip => "Explorateur de dossiers (Ctrl + E)";
+    public override string FolderStripMenu => "Explorateur de dossiers";
+    public override string FolderUpTip => "Dossier parent (Retour arrière)";
+    public override string FolderSortTip => "Trier les vidéos";
+    public override string FolderSortDate => "Date de modification";
+    public override string FolderSortName => "Nom";
+    public override string FolderSortSize => "Taille";
+    public override string FolderSortAscending => "Croissant";
+    public override string FolderSortDescending => "Décroissant";
+    public override string FolderBrowse => "Ouvrir un autre dossier…";
+    public override string FolderBrowseTitle => "Ouvrir un autre dossier";
+    public override string FolderCloseTip => "Fermer (Ctrl + E)";
+    public override string FolderEmpty => "Aucune vidéo dans ce dossier";
+    public override string FolderUnavailable => "Impossible d'ouvrir ce dossier";
+    public override string FolderGone(string name) => $"« {name} » n'existe plus : affichage du dossier parent";
+    public override string FolderNoMoreVideos => "Plus d'autres vidéos dans ce dossier";
+    public override string FolderCloudTip => "Uniquement dans le cloud : pas de miniature pour ne pas le télécharger";
+    public override string FolderUnreadableTip => "Illisible";
+    public override string FolderGripTip => "Faites glisser pour changer la taille des miniatures (double-clic : taille normale). Aussi Ctrl + molette";
+    public override string FolderShowInExplorer => "Afficher dans l'Explorateur";
+    public override string CompareWithThisFile => "Comparer avec cette vidéo";
 }

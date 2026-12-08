@@ -538,4 +538,28 @@ public sealed class SpanishStrings : Strings
         "vie" => "Vietnamita",
         _ => code,
     };
+
+    // ---- Explorador de carpetas ----
+
+    public override string FolderStripTip => "Explorador de carpetas (Ctrl + E)";
+    public override string FolderStripMenu => "Explorador de carpetas";
+    public override string FolderUpTip => "Carpeta de arriba (Retroceso)";
+    public override string FolderSortTip => "Ordenar los vídeos";
+    public override string FolderSortDate => "Fecha de modificación";
+    public override string FolderSortName => "Nombre";
+    public override string FolderSortSize => "Tamaño";
+    public override string FolderSortAscending => "Ascendente";
+    public override string FolderSortDescending => "Descendente";
+    public override string FolderBrowse => "Abrir otra carpeta…";
+    public override string FolderBrowseTitle => "Abrir otra carpeta";
+    public override string FolderCloseTip => "Cerrar (Ctrl + E)";
+    public override string FolderEmpty => "No hay vídeos en esta carpeta";
+    public override string FolderUnavailable => "No se puede abrir esta carpeta";
+    public override string FolderGone(string name) => $"«{name}» ya no está: se muestra la carpeta de arriba";
+    public override string FolderNoMoreVideos => "No hay más vídeos en la carpeta";
+    public override string FolderCloudTip => "Solo en la nube: sin miniatura para no descargarlo";
+    public override string FolderUnreadableTip => "No se puede leer";
+    public override string FolderGripTip => "Arrastra para cambiar el tamaño de las miniaturas (doble clic: el normal). También Ctrl + rueda";
+    public override string FolderShowInExplorer => "Mostrar en el Explorador";
+    public override string CompareWithThisFile => "Comparar con este vídeo";
 }

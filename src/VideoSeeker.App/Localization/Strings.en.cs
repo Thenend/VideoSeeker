@@ -538,4 +538,28 @@ public sealed class EnglishStrings : Strings
         "vie" => "Vietnamese",
         _ => code,
     };
+
+    // ---- Explorador de carpetas ----
+
+    public override string FolderStripTip => "Folder browser (Ctrl + E)";
+    public override string FolderStripMenu => "Folder browser";
+    public override string FolderUpTip => "Up one folder (Backspace)";
+    public override string FolderSortTip => "Sort videos";
+    public override string FolderSortDate => "Date modified";
+    public override string FolderSortName => "Name";
+    public override string FolderSortSize => "Size";
+    public override string FolderSortAscending => "Ascending";
+    public override string FolderSortDescending => "Descending";
+    public override string FolderBrowse => "Open another folder…";
+    public override string FolderBrowseTitle => "Open another folder";
+    public override string FolderCloseTip => "Close (Ctrl + E)";
+    public override string FolderEmpty => "No videos in this folder";
+    public override string FolderUnavailable => "This folder can't be opened";
+    public override string FolderGone(string name) => $"“{name}” is gone: showing the folder above";
+    public override string FolderNoMoreVideos => "No more videos in this folder";
+    public override string FolderCloudTip => "Cloud only: no thumbnail, so it isn't downloaded";
+    public override string FolderUnreadableTip => "Can't be read";
+    public override string FolderGripTip => "Drag to resize the thumbnails (double-click: normal size). Also Ctrl + wheel";
+    public override string FolderShowInExplorer => "Show in Explorer";
+    public override string CompareWithThisFile => "Compare with this video";
 }

@@ -114,6 +114,7 @@ public partial class MainWindow
 
         Bookmark? probe = null;
         var panelWasOpen = PanelOpen;
+        var folderWasOpen = FolderReveal.IsOpen;
         try
         {
             // Arranque: el vídeo se abre, se ve y el motor de inspección arranca.
@@ -283,6 +284,23 @@ public partial class MainWindow
             }
             speedWindow.Close();
             SpeedExportDialog = null;
+
+            // El explorador de carpetas (en la carpeta del vídeo), su menú de orden y el de una tarjeta.
+            ShowFolderStrip(true);
+            for (var i = 0; i < 50 && (_folderItems.Count == 0 || FolderReveal.Animating); i++)
+                await Task.Delay(100);
+            await Task.Delay(1500); // las miniaturas
+            Check(FolderReveal.IsOpen && _folderItems.Count > 0, $"el explorador de carpetas se abre con {_folderItems.Count} tarjetas");
+            SaveElementSnapshot(FolderStrip, Png("carpeta"));
+            Inspect("Explorador de carpetas", FolderStrip, trimmedIsFailure: false);
+            OnFolderSortClick(FolderSortButton, new RoutedEventArgs());
+            await InspectMenu("del orden de las carpetas", "menu-orden");
+            if (_folderItems.FirstOrDefault(i => !i.IsFolder && !i.IsCurrent) is { } card)
+            {
+                ShowFolderItemMenu(card);
+                await InspectMenu("de una tarjeta de vídeo", "menu-tarjeta");
+            }
+            ShowFolderStrip(folderWasOpen);
         }
         catch (Exception e)
         {

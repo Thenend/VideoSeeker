@@ -28,6 +28,17 @@ public sealed class Settings
     public string BookmarkCollection { get; set; } = BookmarkCollections.Default;
     /// <summary>Dónde estaba la ventana al cerrarla; null la primera vez (centrada).</summary>
     public WindowBounds? Window { get; set; }
+    /// <summary>Explorador de carpetas (Ctrl + E): si está abierto. Como lo que sigue, Restablecer no lo toca.</summary>
+    public bool FolderStripOpen { get; set; }
+    /// <summary>Alto de las miniaturas del explorador (borde de abajo o Ctrl + rueda); el ancho, en 16:9.</summary>
+    public double FolderThumbHeight { get; set; } = DefaultFolderThumbHeight;
+    public const double DefaultFolderThumbHeight = 90;
+    /// <summary>Orden del explorador: "date" (fecha de modificación), "name" (como el Explorador) o "size".</summary>
+    public string FolderSort { get; set; } = "date";
+    /// <summary>De mayor a menor (con la fecha, los más recientes a la izquierda).</summary>
+    public bool FolderSortDescending { get; set; } = true;
+    /// <summary>La última carpeta que se vio en el explorador (para abrir la app sin vídeo).</summary>
+    public string? FolderLast { get; set; }
 
     // ---- Ventana de ajustes ----
 
@@ -467,4 +478,5 @@ public sealed class DataStore
 [JsonSerializable(typeof(DataLocation))]
 [JsonSerializable(typeof(BookmarkFile))]
 [JsonSerializable(typeof(LabelFile))]
+[JsonSerializable(typeof(FolderThumbIndex))]
 internal sealed partial class DataJsonContext : JsonSerializerContext;

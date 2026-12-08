@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:l="clr-namespace:VideoSeeker.App.Localization"
         xmlns:c="clr-namespace:VideoSeeker.App.Controls"
+        xmlns:system="clr-namespace:System;assembly=System.Runtime"
         Title="VideoSeeker" Width="1280" Height="800" MinWidth="480" MinHeight="320"
         Background="{StaticResource Bg}" AllowDrop="True"
         WindowStartupLocation="CenterScreen">
@@ -108,8 +109,160 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Tarjeta del explorador de carpetas: el vídeo abierto, recuadrado en azul; con la tira teniendo el teclado
+             (Ctrl + E), la tarjeta en la que se está, con fondo azul. -->
+        <Style x:Key="FolderCard" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource Fg}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ToolTip" Value="{Binding ToolTipText}" />
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
+                                CornerRadius="5" Padding="3" Margin="0,0,4,0">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#2A2E36" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsSelected" Value="True" />
+                                    <Condition Property="Selector.IsSelectionActive" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background" Value="#24476E" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource FgMuted}" />
+                            </MultiTrigger>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
-    <Grid x:Name="RootGrid">
+    <!-- Arriba, a todo el ancho, el explorador de carpetas (Ctrl + E, MainWindow.Folder.cs); debajo, todo lo demás. -->
+    <Grid x:Name="WindowGrid">
+    <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <!-- Baja deslizándose desde la barra de título (Reveal). La imagen es una ventana nativa: pierde ese alto. -->
+    <c:Reveal x:Name="FolderReveal" Orientation="Vertical">
+    <Border x:Name="FolderStrip" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"
+            Visibility="Collapsed">
+      <Grid>
+        <DockPanel Margin="6,3,6,5">
+            <!-- Cabecera: subir, la ruta (cada carpeta se puede pinchar), el orden, otra carpeta y cerrar. -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,3">
+                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}" FontSize="13"
+                        Content="&#xE711;" ToolTip="{l:Tr FolderCloseTip}" Click="OnFolderCloseClick" />
+                <Button DockPanel.Dock="Right" x:Name="FolderBrowseButton" Style="{StaticResource ToolButton}" FontSize="12.5" Padding="8,3"
+                        Click="OnFolderBrowseClick">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconPath}" Data="{StaticResource FolderMenuIcon}" Margin="0,0,6,0" />
+                        <TextBlock Text="{l:Tr FolderBrowse}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Right" x:Name="FolderSortButton" Style="{StaticResource ToolButton}" FontSize="12.5" Padding="8,3"
+                        ToolTip="{l:Tr FolderSortTip}" Click="OnFolderSortClick">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="{StaticResource Icons}" Text="&#xE8CB;" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock x:Name="FolderSortText" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button DockPanel.Dock="Left" x:Name="FolderUpButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
+                        FontSize="13" Content="&#xE74A;" ToolTip="{l:Tr FolderUpTip}" ToolTipService.ShowOnDisabled="True" Click="OnFolderUpClick" />
+                <Border x:Name="FolderPathHost" ClipToBounds="True" Margin="4,0,8,0">
+                    <StackPanel x:Name="FolderPathPanel" Orientation="Horizontal" VerticalAlignment="Center" />
+                </Border>
+            </DockPanel>
+            <Grid>
+                <TextBlock x:Name="FolderEmpty" Foreground="{StaticResource FgMuted}" FontSize="13" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Visibility="Collapsed" />
+                <!-- Una sola fila de tarjetas, con desplazamiento horizontal (rueda) y virtualizada. -->
+                <ListBox x:Name="FolderList" Background="Transparent" BorderThickness="0" SelectionMode="Single"
+                         ItemContainerStyle="{StaticResource FolderCard}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         VirtualizingPanel.ScrollUnit="Pixel" KeyboardNavigation.DirectionalNavigation="Contained">
+                    <ListBox.Resources>
+                        <system:Double x:Key="FolderThumbWidth">160</system:Double>
+                        <system:Double x:Key="FolderThumbHeight">90</system:Double>
+                    </ListBox.Resources>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="{DynamicResource FolderThumbWidth}">
+                                <Border Height="{DynamicResource FolderThumbHeight}" Background="#0E0F12" CornerRadius="3" ClipToBounds="True">
+                                    <Grid>
+                                        <Image Source="{Binding Thumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <TextBlock Text="{Binding Glyph}" Visibility="{Binding GlyphVisibility}" FontFamily="{StaticResource Icons}"
+                                                   FontSize="30" Foreground="{StaticResource FgMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <!-- Comparando: la letra de cada uno, arriba a la izquierda. -->
+                                        <Border Visibility="{Binding LetterVisibility}" Background="{StaticResource Accent}" CornerRadius="2"
+                                                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="3" Padding="5,0">
+                                            <TextBlock Text="{Binding Letter}" Foreground="White" FontSize="11.5" FontWeight="Bold" />
+                                        </Border>
+                                        <!-- Bookmarks de la colección activa, arriba a la derecha. -->
+                                        <Border Visibility="{Binding BookmarksVisibility}" Background="#D0101215" CornerRadius="2"
+                                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="3" Padding="4,1">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Path Data="M0,0 H6 V9 L3,6.8 L0,9 Z" Fill="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                <TextBlock Text="{Binding BookmarksText}" Foreground="{StaticResource Fg}" FontSize="11" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Visibility="{Binding DurationVisibility}" Background="#D0101215" CornerRadius="2"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="3,3,3,6" Padding="4,0">
+                                            <TextBlock Text="{Binding DurationText}" Foreground="{StaticResource Fg}" FontFamily="Consolas" FontSize="11" />
+                                        </Border>
+                                        <!-- Hasta dónde se vio. -->
+                                        <Rectangle Visibility="{Binding ProgressVisibility}" Height="3" VerticalAlignment="Bottom"
+                                                   Fill="{StaticResource Accent}" RenderTransformOrigin="0,0.5">
+                                            <Rectangle.RenderTransform>
+                                                <ScaleTransform ScaleX="{Binding Progress}" />
+                                            </Rectangle.RenderTransform>
+                                        </Rectangle>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Text="{Binding Name}" FontSize="12" Margin="1,3,1,0" Height="32" TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight" LineHeight="16" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </DockPanel>
+        <!-- Borde de abajo: se arrastra para cambiar el tamaño de las miniaturas (doble clic, el de por defecto). -->
+        <Thumb x:Name="FolderGrip" VerticalAlignment="Bottom" Height="5" Cursor="SizeNS" ToolTip="{l:Tr FolderGripTip}">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="Transparent">
+                        <Rectangle x:Name="Line" Height="2" VerticalAlignment="Bottom" Fill="{StaticResource Accent}" Visibility="Hidden" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+      </Grid>
+    </Border>
+    </c:Reveal>
+    <Grid x:Name="RootGrid" Grid.Row="1">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
@@ -195,6 +348,9 @@
                     Click="OnHistoryForwardClick" MouseRightButtonUp="OnHistoryRightClick" />
             <Button x:Name="OpenButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
                     Content="&#xE8E5;" ToolTip="{l:Tr OpenVideoTip}" Click="OnOpenClick" />
+            <!-- El explorador de carpetas (Ctrl + E): azul mientras está abierto. -->
+            <Button x:Name="FolderStripButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
+                    Content="&#xE8A9;" ToolTip="{l:Tr FolderStripTip}" Click="OnFolderStripButtonClick" />
             <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="8,0" Foreground="{StaticResource Fg}"
                        FontFamily="Consolas" FontSize="13" Text="00:00.000 / 00:00" />
             <TextBlock x:Name="FrameText" VerticalAlignment="Center" Margin="4,0" Foreground="{StaticResource FgMuted}"
@@ -472,5 +628,6 @@
                 <TextBlock x:Name="ToastText" Foreground="{StaticResource Fg}" FontSize="22" TextWrapping="Wrap" TextAlignment="Center" />
             </Border>
         </Popup>
+    </Grid>
     </Grid>
 </Window>

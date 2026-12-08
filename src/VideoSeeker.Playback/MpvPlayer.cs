@@ -161,6 +161,9 @@ public sealed class MpvPlayer : IDisposable
     /// <summary>Proporción de la imagen (ancho / alto, con la de los píxeles); null si aún no se sabe.</summary>
     public double? VideoAspect => _mpv.GetDouble("video-params/aspect");
 
+    /// <summary>Frames que se saltó al reproducir (por ir con retraso) desde que se abrió el archivo: para las autopruebas.</summary>
+    public long DroppedFrames => (long)((_mpv.GetDouble("frame-drop-count") ?? 0) + (_mpv.GetDouble("decoder-frame-drop-count") ?? 0));
+
     public void TogglePause() => _mpv.Command("cycle", "pause");
     public void SetPause(bool paused) => _mpv.SetProperty("pause", paused ? "yes" : "no");
     public void SetSpeed(double speed) => _mpv.SetProperty("speed", speed.ToString("0.###", CultureInfo.InvariantCulture));

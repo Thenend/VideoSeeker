@@ -176,6 +176,7 @@ public partial class MainWindow : Window
         App.Mark("bookmarks");
         InitClipExport();
         InitHistory();
+        InitFolder();
         ApplySettings();
         App.Mark("ajustes");
         SetVolumeUi(_store.Settings.Volume, _store.Settings.Mute);
@@ -427,6 +428,8 @@ public partial class MainWindow : Window
                 _ = RunFullscreenSelfTest();
             if (CompareSelfTestEnabled)
                 _ = RunCompareSelfTest();
+            if (FolderSelfTestEnabled)
+                _ = RunFolderSelfTest();
             // VIDEOSEEKER_SELFTEST=arranque: cierra al poco del primer frame (para medir el arranque y el cierre).
             if (Environment.GetEnvironmentVariable("VIDEOSEEKER_SELFTEST") == "arranque")
                 _ = Task.Delay(int.TryParse(Environment.GetEnvironmentVariable("VIDEOSEEKER_WAIT"), out var wait) ? wait : 1500).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
@@ -521,6 +524,7 @@ public partial class MainWindow : Window
         if (known)
             ShowKnownVideo(entry.Duration);
         Title = $"{Path.GetFileName(path)} — VideoSeeker";
+        FolderFollowVideo(path);
         _store.SaveLibrary();
         _saveTimer.Start();
     }
@@ -581,6 +585,7 @@ public partial class MainWindow : Window
             return;
         _current.LastPosition = _position;
         _store.SaveLibrary();
+        UpdateFolderCurrentCard();
     }
 
     private double Fps => _fps > 0 ? _fps : 30;
@@ -1283,6 +1288,11 @@ public partial class MainWindow : Window
                 TogglePanel();
                 e.Handled = true;
             }
+            else if (ctrl && key == Key.E)
+            {
+                OnFolderShortcut();
+                e.Handled = true;
+            }
             else if (ctrl && key == Key.OemComma)
             {
                 OpenSettings();
@@ -1293,9 +1303,12 @@ public partial class MainWindow : Window
         // En el cuadro del nombre (etiquetas, colores, Aceptar), Tab, flechas, Espacio, Intro y Esc son suyos.
         if (NamePopup.IsOpen && NamePopup.IsKeyboardFocusWithin)
             return;
-        // Con el foco en la lista del panel, las flechas, Enter, F2, Supr y Esc son suyas.
-        if (BookmarkList.IsKeyboardFocusWithin
+        // Con el foco en la lista del panel, las flechas, Enter, F2, Supr y Esc son suyas (Ctrl + Re Pág / Av Pág, no).
+        if (BookmarkList.IsKeyboardFocusWithin && !(ctrl && key is Key.PageUp or Key.PageDown)
             && key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Enter or Key.F2 or Key.Delete or Key.Escape)
+            return;
+        // Con el teclado en el explorador de carpetas, ← → Inicio Fin Intro Esc Retroceso F5 y Alt + ↑ son suyas.
+        if (FolderOwnsKey(key))
             return;
         // Comparando: el candado, mover solo B y, con B activo y sueltos, las teclas de moverse van a B.
         if (HandleCompareKey(key, e))
@@ -1335,6 +1348,13 @@ public partial class MainWindow : Window
                     if (_nav.Speed != 1)
                         ShowToast(S.SpeedToast(SpeedLabel(_nav.Speed)));
                 }
+                break;
+            // Con el explorador de carpetas abierto: Alt + ↑ o Retroceso, la carpeta de arriba; F5, volver a leerla.
+            case Key.Up or Key.Back when FolderReveal.IsOpen && (key == Key.Back ? Keyboard.Modifiers == ModifierKeys.None : Keyboard.Modifiers == ModifierKeys.Alt):
+                FolderUp();
+                break;
+            case Key.F5 when FolderReveal.IsOpen:
+                RefreshFolder();
                 break;
             case Key.Up:
                 StepFrame(1);
@@ -1389,6 +1409,16 @@ public partial class MainWindow : Window
                 break;
             case >= Key.NumPad0 and <= Key.NumPad9 when Keyboard.Modifiers == ModifierKeys.None:
                 JumpToNumber(key - Key.NumPad0);
+                break;
+            // Ctrl + Re Pág / Av Pág: el vídeo anterior / siguiente de la carpeta (en el orden del explorador de carpetas).
+            case Key.PageUp when ctrl:
+                OpenAdjacentVideo(-1);
+                break;
+            case Key.PageDown when ctrl:
+                OpenAdjacentVideo(1);
+                break;
+            case Key.E when ctrl:
+                OnFolderShortcut();
                 break;
             case Key.PageUp:
                 JumpAdjacent(-1);
@@ -1674,6 +1704,8 @@ public partial class MainWindow : Window
         _settingsWindow?.Close();
         CloseNaming(commit: true);
         _thumbs.Dispose();
+        _folderThumbs.Dispose();
+        StopWatchingFolder();
         _peek.Dispose();
         _filmstrip.Dispose();
         _indexing?.Cancel();

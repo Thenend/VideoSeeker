@@ -134,6 +134,7 @@ public partial class MainWindow
                 Select(null);
         }
         UpdateZoneUi();
+        UpdateFolderCurrentCard();
         // Miniaturas: se piden ya, para que estén al pasar el ratón (no en cada paso de un arrastre).
         if (_bookmarkDragEdge == null && _bookmarks != null)
             foreach (var b in items)
@@ -873,6 +874,9 @@ public partial class MainWindow
         var panel = new MenuItem { Header = S.BookmarksPanel, InputGestureText = $"{S.KeyCtrl}+B", IsCheckable = true, IsChecked = open };
         panel.Click += (_, _) => ToggleOpenPanel();
         menu.Items.Add(panel);
+        var folders = new MenuItem { Header = S.FolderStripMenu, InputGestureText = $"{S.KeyCtrl}+E", IsCheckable = true, IsChecked = FolderReveal.IsOpen };
+        folders.Click += (_, _) => ShowFolderStrip(!FolderReveal.IsOpen);
+        menu.Items.Add(folders);
         return menu;
     }
 
@@ -1907,7 +1911,9 @@ public partial class MainWindow
     // clics en la imagen llegan aparte, por la ventana nativa.
     private void OnWindowPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && !IsInside(source, BookmarkPanel) && !IsInside(source, NamePopup.Child))
+        // En el explorador de carpetas decide él (un clic en un vídeo lo devuelve al abrirlo).
+        if (e.OriginalSource is DependencyObject source && !IsInside(source, BookmarkPanel) && !IsInside(source, NamePopup.Child)
+            && !IsInside(source, FolderStrip))
             ReturnFocusToVideo();
     }
 

@@ -538,4 +538,28 @@ public sealed class GermanStrings : Strings
         "vie" => "Vietnamesisch",
         _ => code,
     };
+
+    // ---- Explorador de carpetas ----
+
+    public override string FolderStripTip => "Ordnerleiste (Strg + E)";
+    public override string FolderStripMenu => "Ordnerleiste";
+    public override string FolderUpTip => "Übergeordneter Ordner (Rücktaste)";
+    public override string FolderSortTip => "Videos sortieren";
+    public override string FolderSortDate => "Änderungsdatum";
+    public override string FolderSortName => "Name";
+    public override string FolderSortSize => "Größe";
+    public override string FolderSortAscending => "Aufsteigend";
+    public override string FolderSortDescending => "Absteigend";
+    public override string FolderBrowse => "Anderen Ordner öffnen…";
+    public override string FolderBrowseTitle => "Anderen Ordner öffnen";
+    public override string FolderCloseTip => "Schließen (Strg + E)";
+    public override string FolderEmpty => "Keine Videos in diesem Ordner";
+    public override string FolderUnavailable => "Dieser Ordner kann nicht geöffnet werden";
+    public override string FolderGone(string name) => $"„{name}“ gibt es nicht mehr: der übergeordnete Ordner wird angezeigt";
+    public override string FolderNoMoreVideos => "Keine weiteren Videos im Ordner";
+    public override string FolderCloudTip => "Nur in der Cloud: keine Miniatur, damit nichts heruntergeladen wird";
+    public override string FolderUnreadableTip => "Nicht lesbar";
+    public override string FolderGripTip => "Ziehen, um die Miniaturen zu vergrößern oder zu verkleinern (Doppelklick: normale Größe). Auch Strg + Mausrad";
+    public override string FolderShowInExplorer => "Im Explorer anzeigen";
+    public override string CompareWithThisFile => "Mit diesem Video vergleichen";
 }
