@@ -55,6 +55,7 @@ public partial class MainWindow
     private string _folderFilter = "";
     // Vistazo: los frames de los últimos vídeos por los que pasó el ratón (null los que faltan) y la tarjeta de ahora.
     private readonly Dictionary<string, ImageSource?[]> _peekFrames = [];
+    private readonly Dictionary<string, double[]> _peekTimes = [];
     private readonly List<string> _peekOrder = [];
     private FolderItem? _peekItem;
 
@@ -637,8 +638,9 @@ public partial class MainWindow
 
     /// <summary>
     /// El ratón se mueve sobre la miniatura de un vídeo: se ve el frame de esa posición (uno de 10, del 5 % al 95 %), con
-    /// una marca azul abajo. La primera vez se hacen (por delante de las miniaturas que falten) y van saliendo; mientras
-    /// falta uno, el más cercano ya hecho.
+    /// su instante en una esquina y 10 segmentos abajo (el del ratón en azul). La primera vez se hacen (por delante de las
+    /// miniaturas que falten) y van saliendo, llenando los segmentos; mientras falta el del ratón, su segmento sale
+    /// apagado y se ve el más cercano ya hecho, con el instante de ese.
     /// </summary>
     private void UpdateFolderPeek(MouseEventArgs e)
     {
@@ -684,10 +686,12 @@ public partial class MainWindow
         if (_peekFrames.ContainsKey(key))
             return;
         _peekFrames[key] = new ImageSource?[FolderThumbnails.PeekFrames];
+        _peekTimes[key] = new double[FolderThumbnails.PeekFrames];
         // Los de los últimos 16 vídeos (unos 2 MB cada uno).
         while (_peekOrder.Count > 16)
         {
             _peekFrames.Remove(_peekOrder[0]);
+            _peekTimes.Remove(_peekOrder[0]);
             _peekOrder.RemoveAt(0);
         }
         if (_folderThumbs.HasPeek(key))
@@ -698,10 +702,10 @@ public partial class MainWindow
 
     private async void LoadFolderPeek(FolderItem item, string key)
     {
-        var frames = await _folderThumbs.LoadPeekAsync(key);
-        if (!_peekFrames.TryGetValue(key, out var kept))
+        var loaded = await _folderThumbs.LoadPeekAsync(key);
+        if (!_peekFrames.TryGetValue(key, out var kept) || !_peekTimes.TryGetValue(key, out var keptTimes))
             return;
-        if (frames == null)
+        if (loaded is not var (frames, times))
         {
             // Borrado del disco: se vuelve a hacer si el ratón sigue ahí.
             if (ReferenceEquals(_peekItem, item))
@@ -709,28 +713,36 @@ public partial class MainWindow
             return;
         }
         frames.CopyTo(kept, 0);
+        times.CopyTo(keptTimes, 0);
         _folderThumbs.Seen(key);
         if (ReferenceEquals(_peekItem, item))
             ShowFolderPeekFrame(item);
     }
 
-    private void OnFolderPeekFrame(string key, int index, ImageSource image)
+    private void OnFolderPeekFrame(string key, int index, ImageSource image, double time)
     {
-        if (!_peekFrames.TryGetValue(key, out var frames))
+        if (!_peekFrames.TryGetValue(key, out var frames) || !_peekTimes.TryGetValue(key, out var times))
             return;
         frames[index] = image;
+        times[index] = time;
         if (_peekItem?.Key == key)
             ShowFolderPeekFrame(_peekItem);
     }
 
     private void ShowFolderPeekFrame(FolderItem item)
     {
-        if (item.Key is not { } key || !_peekFrames.TryGetValue(key, out var frames) || item.PeekIndex < 0)
+        if (item.Key is not { } key || !_peekFrames.TryGetValue(key, out var frames) || !_peekTimes.TryGetValue(key, out var times)
+            || item.PeekIndex < 0)
             return;
-        ImageSource? nearest = null;
-        for (var d = 0; d < frames.Length && nearest == null; d++)
-            nearest = (item.PeekIndex - d >= 0 ? frames[item.PeekIndex - d] : null) ?? (item.PeekIndex + d < frames.Length ? frames[item.PeekIndex + d] : null);
-        item.PeekImage = nearest;
+        var shown = -1;
+        for (var d = 0; d < frames.Length && shown < 0; d++)
+            shown = item.PeekIndex - d >= 0 && frames[item.PeekIndex - d] != null ? item.PeekIndex - d
+                : item.PeekIndex + d < frames.Length && frames[item.PeekIndex + d] != null ? item.PeekIndex + d : -1;
+        item.SetPeekReady([.. frames.Select(f => f != null)]);
+        item.PeekImage = shown >= 0 ? frames[shown] : null;
+        // En vídeos de menos de un minuto, con décimas: si no, frames de un mismo segundo saldrían con el mismo instante.
+        var duration = item.Info?.Duration ?? 0;
+        item.PeekTime = shown < 0 ? "" : duration is > 0 and < 60 ? TimeFormat.WithTenths(times[shown]) : TimeFormat.Format(times[shown], withMilliseconds: false);
     }
 
     private void EndFolderPeek()
@@ -739,6 +751,7 @@ public partial class MainWindow
             return;
         _peekItem.PeekImage = null;
         _peekItem.PeekIndex = -1;
+        _peekItem.PeekTime = "";
         _peekItem = null;
     }
 
@@ -1010,17 +1023,80 @@ public partial class MainWindow
         }
         if (recent.Count > 0)
         {
+            var separator = new Separator();
             if (menu.Items.Count > 0)
-                menu.Items.Add(new Separator());
-            menu.Items.Add(new MenuItem { Header = S.FolderRecent, IsEnabled = false });
+                menu.Items.Add(separator);
+            var title = new MenuItem { Header = S.FolderRecent, IsEnabled = false };
+            menu.Items.Add(title);
+            var items = new List<MenuItem>();
+            var clear = WithIcon(new MenuItem { Header = S.FolderRecentClear }, "ClearHistoryMenuIcon");
+            // Quitar una: con su × (sale al pasar por ella) o con Supr. Sin la última, fuera también el título y «Borrar».
+            void Remove(MenuItem item)
+            {
+                RemoveRecentFolder((string)item.Tag);
+                var index = menu.Items.IndexOf(item);
+                menu.Items.Remove(item);
+                items.Remove(item);
+                if (items.Count == 0)
+                {
+                    foreach (var other in new object[] { separator, title, clear })
+                        menu.Items.Remove(other);
+                    if (menu.Items.Count == 0)
+                        menu.IsOpen = false;
+                }
+                else
+                    // El teclado, al de debajo (o al de arriba si era el último).
+                    items[Math.Min(Math.Max(0, index - menu.Items.IndexOf(items[0])), items.Count - 1)].Focus();
+            }
             foreach (var folder in recent)
             {
-                var item = WithIcon(new MenuItem { Header = folder.Replace("_", "__") }, "FolderMenuIcon");
+                var remove = new Button
+                {
+                    Content = "\uE711", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 10, Padding = new Thickness(5, 3, 5, 3),
+                    Style = (Style)FindResource("ToolButton"), ToolTip = S.FolderRecentRemove, Margin = new Thickness(12, -2, -8, -2),
+                    Visibility = Visibility.Hidden, Tag = "remove",
+                };
+                var header = new DockPanel { LastChildFill = true };
+                DockPanel.SetDock(remove, Dock.Right);
+                header.Children.Add(remove);
+                header.Children.Add(new TextBlock { Text = folder, VerticalAlignment = VerticalAlignment.Center });
+                var item = WithIcon(new MenuItem { Header = header, Tag = folder, StaysOpenOnClick = false }, "FolderMenuIcon");
+                System.ComponentModel.DependencyPropertyDescriptor.FromProperty(MenuItem.IsHighlightedProperty, typeof(MenuItem))
+                    .AddValueChanged(item, (_, _) => remove.Visibility = item.IsHighlighted ? Visibility.Visible : Visibility.Hidden);
+                // La × no abre la carpeta: se la queda el botón (el clic no llega al elemento del menú).
+                remove.PreviewMouseLeftButtonDown += (_, e) => e.Handled = true;
+                remove.PreviewMouseLeftButtonUp += (_, e) =>
+                {
+                    e.Handled = true;
+                    Remove(item);
+                };
                 item.Click += (_, _) => NavigateFolder(folder);
+                items.Add(item);
                 menu.Items.Add(item);
             }
+            clear.Click += (_, _) =>
+            {
+                _store.Settings.FolderRecent.Clear();
+                _store.SaveSettings();
+            };
+            menu.Items.Add(new Separator());
+            menu.Items.Add(clear);
+            menu.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Delete && items.FirstOrDefault(i => i.IsHighlighted || i.IsKeyboardFocusWithin) is { } highlighted)
+                {
+                    e.Handled = true;
+                    Remove(highlighted);
+                }
+            };
         }
         menu.IsOpen = true;
+    }
+
+    private void RemoveRecentFolder(string folder)
+    {
+        _store.Settings.FolderRecent.RemoveAll(f => SameFolder(f, folder));
+        _store.SaveSettings();
     }
 
     private void UpdateFolderSortText()

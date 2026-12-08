@@ -567,6 +567,8 @@ public sealed class EnglishStrings : Strings
     public override string FolderPlacesTip => "Drives and recent folders";
     public override string FolderDrives => "Drives";
     public override string FolderRecent => "Recent folders";
+    public override string FolderRecentRemove => "Remove from the list (Del)";
+    public override string FolderRecentClear => "Clear recent folders";
     public override string FolderLocalDisk => "Local Disk";
     public override string UseFrameAsVideoThumbnail => "Use this frame as the video's thumbnail";
     public override string ResetVideoThumbnail => "Reset to the automatic thumbnail";

@@ -25,6 +25,8 @@ public sealed unsafe class Thumbnailer : IDisposable
     private bool _aheadValid, _eof;
     // Hasta cuánto más adelante sale a cuenta seguir decodificando en vez de buscar (que vuelve a un keyframe).
     private const double ContinueWithin = 2.0;
+    private double[]? _keyframes;
+    private int _indexEntries = -1;
 
     public string Path { get; }
     /// <summary>Duración del contenedor en segundos (0 si no la dice).</summary>
@@ -33,6 +35,8 @@ public sealed unsafe class Thumbnailer : IDisposable
     public int VideoWidth { get; }
     public int VideoHeight { get; }
     public double FrameRate { get; }
+    /// <summary>El instante del último frame que devolvió GrabKeyframe o Grab (NaN si no se sabe).</summary>
+    public double LastTime { get; private set; } = double.NaN;
 
     /// <param name="threads">Hilos del decodificador: pocos, va en segundo plano y no debe quitárselos a la reproducción.</param>
     public Thumbnailer(string path, int threads = 4)
@@ -108,6 +112,7 @@ public sealed unsafe class Thumbnailer : IDisposable
             if (ffmpeg.avcodec_receive_frame(_codec, _frame) != 0)
                 return null;
             ffmpeg.av_frame_move_ref(_kept, _frame);
+            LastTime = TimeOf(_kept, time);
             return Convert(_kept, width);
         }
         finally
@@ -123,14 +128,25 @@ public sealed unsafe class Thumbnailer : IDisposable
     /// Null si no se pudo decodificar. Con "sequential" (varios instantes en orden, como la tira de la barra de zoom),
     /// uno poco después del anterior se saca siguiendo la decodificación, sin volver a buscar.
     /// </summary>
-    public (byte[] Pixels, int Width, int Height)? Grab(double time, int width, CancellationToken token, bool sequential = false)
+    /// <param name="pastKeyframes">
+    /// En modo seguido, seguir también más allá de ContinueWithin si buscar volvería a un keyframe que no pasa del
+    /// instante anterior (vídeos con keyframes muy separados: buscar sería decodificar otra vez lo mismo).
+    /// </param>
+    /// <param name="budget">
+    /// Si decodificar hasta el instante lleva más de esto, el último frame al que se llegó (antes del instante; su
+    /// instante, en LastTime). En modo seguido, el siguiente sigue desde ahí.
+    /// </param>
+    public (byte[] Pixels, int Width, int Height)? Grab(double time, int width, CancellationToken token, bool sequential = false,
+        bool pastKeyframes = false, TimeSpan? budget = null)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var stoppedEarly = false;
         // Desde el keyframe, el último frame que empieza en o antes del instante (con medio frame de margen).
         // Los frames salen en orden de presentación; el candidato se guarda aparte porque el siguiente
         // reutiliza _frame.
         var target = time + _frameDuration / 2;
-        var resume = sequential && !_eof && !double.IsNaN(_lastTarget)
-            && target - _lastTarget >= _frameDuration * 0.9 && target - _lastTarget <= ContinueWithin;
+        var resume = sequential && !_eof && !double.IsNaN(_lastTarget) && target - _lastTarget >= _frameDuration * 0.9
+            && (target - _lastTarget <= ContinueWithin || pastKeyframes && KeyframeBefore(time) is { } key && key <= _lastTarget);
         _lastTarget = double.NaN;
         if (!resume)
         {
@@ -176,6 +192,11 @@ public sealed unsafe class Thumbnailer : IDisposable
                 have = true;
                 if (frameTime > target)
                     break; // ya el primero pasa del instante: se queda ese
+                if (budget is { } limit && System.Diagnostics.Stopwatch.GetElapsedTime(started) > limit)
+                {
+                    stoppedEarly = true;
+                    break;
+                }
                 continue;
             }
             if (result == ffmpeg.AVERROR_EOF || result != ffmpeg.AVERROR(ffmpeg.EAGAIN))
@@ -191,9 +212,69 @@ public sealed unsafe class Thumbnailer : IDisposable
                 ffmpeg.avcodec_send_packet(_codec, _packet);
             ffmpeg.av_packet_unref(_packet);
         }
-        if (have && sequential)
-            _lastTarget = target;
-        return have ? Convert(_kept, width) : null;
+        if (!have)
+            return null;
+        LastTime = TimeOf(_kept, time);
+        if (sequential)
+            _lastTarget = stoppedEarly ? LastTime + _frameDuration / 2 : target;
+        return Convert(_kept, width);
+    }
+
+    private double TimeOf(AVFrame* frame, double fallback)
+    {
+        var pts = frame->best_effort_timestamp != ffmpeg.AV_NOPTS_VALUE ? frame->best_effort_timestamp : frame->pts;
+        return pts == ffmpeg.AV_NOPTS_VALUE ? fallback : pts * ffmpeg.av_q2d(_timeBase) - _startOffset;
+    }
+
+    /// <summary>
+    /// Instantes de los keyframes según el índice del contenedor, ordenados. En MKV, antes de buscar por primera vez solo
+    /// está el primero (el índice se lee al buscar): se rehace cuando crece. Vacío si el archivo no tiene índice.
+    /// </summary>
+    public double[] KeyframeTimes()
+    {
+        var stream = _format->streams[_stream];
+        var count = ffmpeg.avformat_index_get_entries_count(stream);
+        if (_keyframes != null && count == _indexEntries)
+            return _keyframes;
+        _indexEntries = count;
+        var times = new List<double>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = ffmpeg.avformat_index_get_entry(stream, i);
+            // En C es un campo de bits: "flags" son los 2 bits bajos.
+            if ((entry->flags2_size30 & ffmpeg.AVINDEX_KEYFRAME) != 0 && entry->timestamp != ffmpeg.AV_NOPTS_VALUE)
+                times.Add(entry->timestamp * ffmpeg.av_q2d(_timeBase) - _startOffset);
+        }
+        times.Sort();
+        return _keyframes = [.. times];
+    }
+
+    /// <summary>
+    /// Que el índice esté entero: en MKV solo se lee al buscar (un seek, sin decodificar nada). Si ya tiene más de una
+    /// entrada, nada.
+    /// </summary>
+    public void LoadIndex()
+    {
+        if (KeyframeTimes().Length > 1 || Duration <= 0)
+            return;
+        var ts = (long)Math.Floor((Duration / 2 + _startOffset) / ffmpeg.av_q2d(_timeBase));
+        ffmpeg.av_seek_frame(_format, _stream, ts, ffmpeg.AVSEEK_FLAG_BACKWARD);
+        ffmpeg.avcodec_flush_buffers(_codec);
+        ffmpeg.av_frame_unref(_ahead);
+        _aheadValid = false;
+        _lastTarget = double.NaN;
+        _eof = false;
+    }
+
+    /// <summary>El keyframe del índice en o antes de "time" (null si no hay índice).</summary>
+    public double? KeyframeBefore(double time)
+    {
+        var times = KeyframeTimes();
+        if (times.Length == 0)
+            return null;
+        var i = Array.BinarySearch(times, time + 0.001);
+        i = i >= 0 ? i : ~i - 1;
+        return i >= 0 ? times[i] : times[0];
     }
 
     private (byte[] Pixels, int Width, int Height) Convert(AVFrame* frame, int width)

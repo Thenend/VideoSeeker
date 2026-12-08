@@ -567,6 +567,8 @@ public sealed class FrenchStrings : Strings
     public override string FolderPlacesTip => "Lecteurs et dossiers récents";
     public override string FolderDrives => "Lecteurs";
     public override string FolderRecent => "Dossiers récents";
+    public override string FolderRecentRemove => "Retirer de la liste (Suppr)";
+    public override string FolderRecentClear => "Effacer les dossiers récents";
     public override string FolderLocalDisk => "Disque local";
     public override string UseFrameAsVideoThumbnail => "Utiliser cette image comme miniature de la vidéo";
     public override string ResetVideoThumbnail => "Revenir à la miniature automatique";

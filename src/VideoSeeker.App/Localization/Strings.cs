@@ -1023,6 +1023,10 @@ public abstract class Strings
     public abstract string FolderDrives { get; }
     /// <summary>Carpetas recientes</summary>
     public abstract string FolderRecent { get; }
+    /// <summary>Quitar de la lista (Supr) — la × de una carpeta reciente</summary>
+    public abstract string FolderRecentRemove { get; }
+    /// <summary>Borrar las carpetas recientes</summary>
+    public abstract string FolderRecentClear { get; }
     /// <summary>Disco local</summary>
     public abstract string FolderLocalDisk { get; }
     /// <summary>Usar este frame como miniatura del vídeo</summary>

@@ -567,6 +567,8 @@ public sealed class ItalianStrings : Strings
     public override string FolderPlacesTip => "Unità e cartelle recenti";
     public override string FolderDrives => "Unità";
     public override string FolderRecent => "Cartelle recenti";
+    public override string FolderRecentRemove => "Rimuovi dall'elenco (Canc)";
+    public override string FolderRecentClear => "Cancella le cartelle recenti";
     public override string FolderLocalDisk => "Disco locale";
     public override string UseFrameAsVideoThumbnail => "Usa questo fotogramma come miniatura del video";
     public override string ResetVideoThumbnail => "Torna alla miniatura automatica";

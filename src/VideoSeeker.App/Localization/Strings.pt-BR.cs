@@ -567,6 +567,8 @@ public sealed class PortugueseBrazilStrings : Strings
     public override string FolderPlacesTip => "Unidades e pastas recentes";
     public override string FolderDrives => "Unidades";
     public override string FolderRecent => "Pastas recentes";
+    public override string FolderRecentRemove => "Remover da lista (Del)";
+    public override string FolderRecentClear => "Limpar pastas recentes";
     public override string FolderLocalDisk => "Disco Local";
     public override string UseFrameAsVideoThumbnail => "Usar este quadro como miniatura do vídeo";
     public override string ResetVideoThumbnail => "Voltar à miniatura automática";

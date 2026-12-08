@@ -63,15 +63,19 @@ public partial class MainWindow
         var savedRecent = s.FolderRecent.ToList();
         var root = Path.Combine(_store.Folder, "selftest-carpeta");
         var root4k = root + "-4k";
+        var rootGop = root + "-keyframes";
+        var rootMany = root + "-muchos";
         try
         {
             await Task.Delay(1000);
             // ---- Los vídeos de prueba ----
-            foreach (var folder in new[] { root, root4k })
+            foreach (var folder in new[] { root, root4k, rootGop, rootMany })
                 if (Directory.Exists(folder))
                     Directory.Delete(folder, recursive: true);
             Directory.CreateDirectory(Path.Combine(root, "sub"));
             Directory.CreateDirectory(root4k);
+            Directory.CreateDirectory(rootGop);
+            Directory.CreateDirectory(rootMany);
             var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "ffmpeg.exe");
             async Task Make(string args)
             {
@@ -112,6 +116,17 @@ public partial class MainWindow
             var link1080 = Path.Combine(root4k, $"1080p {stamp}{Path.GetExtension(mainVideo)}");
             if (!CreateHardLink(link1080, mainVideo, 0))
                 File.Copy(mainVideo, link1080);
+            // Keyframes muy separados: 100 s con uno cada 3000 frames (uno solo) y 8 s con uno solo, como los de un generador
+            // de vídeo (con solo keyframes, los 10 frames del vistazo serían el mismo).
+            await Make($"-f lavfi -i testsrc2=size=640x360:rate=30:duration=100 -c:v libx264 -preset ultrafast -g 3000 -keyint_min 3000 -sc_threshold 0 -pix_fmt yuv420p \"{Path.Combine(rootGop, $"largo {stamp}.mp4")}\"");
+            await Make($"-f lavfi -i testsrc2=size=640x360:rate=30:duration=8 -c:v libx264 -preset ultrafast -g 1000 -keyint_min 1000 -sc_threshold 0 -pix_fmt yuv420p \"{Path.Combine(rootGop, $"corto {stamp}.mp4")}\"");
+            // Una carpeta con muchos vídeos 4K (para ver que el vistazo va por delante de sus miniaturas).
+            for (var i = 1; i <= 40; i++)
+            {
+                var link = Path.Combine(rootMany, $"m {i:00} {stamp}{Path.GetExtension(sample4k)}");
+                if (!CreateHardLink(link, sample4k, 0))
+                    File.Copy(sample4k, link);
+            }
             Log($"vídeos de prueba en {clock.ElapsedMilliseconds} ms (4K: {Path.GetFileName(sample4k)})");
 
             // ---- Abrir: la carpeta del vídeo abierto, con él recuadrado ----
@@ -304,6 +319,43 @@ public partial class MainWindow
             Check(places.Recent.FirstOrDefault() is { } latest && DataStore.SamePath(latest, Path.Combine(root, "sub")) && !places.Recent.Any(r => DataStore.SamePath(r, root)),
                 $"recientes: la última arriba, sin la de ahora ({string.Join(" | ", places.Recent.Take(3))})");
             Check(!s.FolderRecent.Contains(missing) && !places.Recent.Contains(missing), "una reciente que ya no existe se quita");
+            // Quitar una a mano: con su × y con Supr; y borrarlas todas.
+            var extra = new[] { root4k, rootGop };
+            foreach (var folder in extra)
+                if (!s.FolderRecent.Any(f => DataStore.SamePath(f, folder)))
+                    s.FolderRecent.Add(folder);
+            OnFolderPlacesClick(FolderPlacesButton, new RoutedEventArgs());
+            ContextMenu? placesMenu = null;
+            await Until(() => (placesMenu = OpenContextMenus().FirstOrDefault()) != null && placesMenu.Items.OfType<MenuItem>().Any(i => i.Tag is string), 3000);
+            List<MenuItem> RecentItems() => placesMenu?.Items.OfType<MenuItem>().Where(i => i.Tag is string).ToList() ?? [];
+            var recentBefore = RecentItems().Select(i => (string)i.Tag).ToList();
+            var first = RecentItems().FirstOrDefault();
+            var cross = first?.Header is DockPanel panel ? panel.Children.OfType<Button>().FirstOrDefault() : null;
+            if (first != null)
+                first.Focus();
+            await Task.Delay(150);
+            Check(cross != null && cross.Visibility == Visibility.Visible && placesMenu!.Items.OfType<MenuItem>().Any(i => i.Header as string == S.FolderRecentClear),
+                $"desplegable: cada reciente con su × al resaltarla, y «{S.FolderRecentClear}» ({recentBefore.Count} recientes)");
+            await Task.Delay(200);
+            SaveElementSnapshot(placesMenu!, Path.Combine(_store.Folder, "selftest-carpeta-recientes.png"));
+            cross?.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
+            await Task.Delay(100);
+            var crossed = recentBefore.FirstOrDefault();
+            Check(crossed != null && !s.FolderRecent.Any(f => DataStore.SamePath(f, crossed)) && !RecentItems().Any(i => (string)i.Tag == crossed) && placesMenu!.IsOpen
+                    && !DataStore.SamePath(_folderPath!, crossed),
+                $"la × la quita de la lista y del menú, sin abrirla ni cerrar el menú ({RecentItems().Count} quedan)");
+            var second = RecentItems().FirstOrDefault();
+            second?.Focus();
+            placesMenu?.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(placesMenu)!, 0, Key.Delete) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            await Task.Delay(100);
+            Check(second != null && !s.FolderRecent.Any(f => DataStore.SamePath(f, (string)second.Tag)) && !RecentItems().Contains(second),
+                $"Supr quita la resaltada ({RecentItems().Count} quedan)");
+            var clearItem = placesMenu?.Items.OfType<MenuItem>().FirstOrDefault(i => i.Header as string == S.FolderRecentClear);
+            clearItem?.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if (placesMenu != null)
+                placesMenu.IsOpen = false;
+            places = await FolderPlacesAsync();
+            Check(s.FolderRecent.Count == 0 && places.Recent.Count == 0, $"«{S.FolderRecentClear}» las quita todas");
             var drive = Path.GetPathRoot(root)!;
             Check(places.Drives.Any(d => string.Equals(d.Path, drive, StringComparison.OrdinalIgnoreCase) && d.Name.Contains(drive.TrimEnd('\\'))),
                 $"las unidades, con nombre y letra ({drive})");
@@ -366,11 +418,13 @@ public partial class MainWindow
             SavePeekSnapshot(FolderStrip, "selftest-carpeta-4k.png");
 
             // ---- Vistazo de las tarjetas: 4K reproduciendo y 1080p ----
-            async Task PeekCard(FolderItem card, string label)
+            // "placed": cada frame entre el punto anterior y el suyo (en 4K con keyframes cada 10 s, decodificar hasta el
+            // punto pasa del límite por frame: ahí solo distintos y en orden).
+            async Task PeekCard(FolderItem card, string label, bool placed = true)
             {
                 var key = card.Key!;
                 var order = new List<int>();
-                void Track(string k, int i, ImageSource _)
+                void Track(string k, int i, ImageSource _, double __)
                 {
                     if (k == key)
                         order.Add(i);
@@ -385,6 +439,19 @@ public partial class MainWindow
                 var ms = whole ? _folderThumbs.PeekTimings[^1].Ms : -1;
                 Check(whole && _peekFrames.TryGetValue(key, out var all) && all.All(f => f != null), $"vistazo {label}: el primer frame en {first} ms, los 10 en {ms:0} ms");
                 Check(order.FirstOrDefault(-1) == 6, $"vistazo {label}: empieza por el del ratón ({string.Join(", ", order)})");
+                // Los 10, distintos, en orden y cada uno cerca de su punto (entre el anterior y el suyo).
+                if (_peekFrames.TryGetValue(key, out var shots) && _peekTimes.TryGetValue(key, out var times) && card.Info is { Duration: > 0 } info)
+                {
+                    var gap = info.Duration * 0.9 / (FolderThumbnails.PeekFrames - 1);
+                    var near = Enumerable.Range(0, FolderThumbnails.PeekFrames).All(i =>
+                        times[i] <= info.Duration * FolderThumbnails.PeekAt(i) + 0.05 && times[i] >= info.Duration * FolderThumbnails.PeekAt(i) - gap * 0.75 - 0.05);
+                    var ordered = Enumerable.Range(1, FolderThumbnails.PeekFrames - 1).All(i => times[i] > times[i - 1]);
+                    var diffs = Enumerable.Range(1, FolderThumbnails.PeekFrames - 1).Select(i => shots[i] != null && shots[i - 1] != null ? PixelDiff(shots[i]!, shots[i - 1]!) : 0).ToList();
+                    Check((near || !placed) && ordered && diffs.All(d => d > 0.5),
+                        $"vistazo {label}: 10 frames distintos, en orden{(placed ? " y en su sitio" : "")} ({string.Join(" ", times.Select(t => t.ToString("0.0")))} s; puntos {string.Join(" ", Enumerable.Range(0, FolderThumbnails.PeekFrames).Select(i => (info.Duration * FolderThumbnails.PeekAt(i)).ToString("0.0")))}; diferencias {string.Join(" ", diffs.Select(d => d.ToString("0.0")))})");
+                }
+                else
+                    Check(false, $"vistazo {label}: sin los instantes de los frames");
                 PeekFolderItem(card, 0);
                 var f0 = card.PeekImage;
                 PeekFolderItem(card, 9);
@@ -393,6 +460,9 @@ public partial class MainWindow
                 SavePeekSnapshot(FolderStrip, $"selftest-carpeta-vistazo-{label}.png");
                 Check(card.PeekIndex == 9 && card.PeekVisibility == Visibility.Visible && f0 != null && f9 != null && PixelDiff(f0, f9) > 2,
                     $"vistazo {label}: otro frame según la posición, con la marca ({(f0 != null && f9 != null ? PixelDiff(f0, f9) : -1):0.0})");
+                var segments = card.PeekSegments;
+                Check(segments.Count == FolderThumbnails.PeekFrames && segments.Distinct().Count() == 2 && card.PeekTime.Length > 0 && card.PeekTimeVisibility == Visibility.Visible,
+                    $"vistazo {label}: los 10 segmentos llenos, el del ratón en azul, y el instante en la esquina ({card.PeekTime})");
                 EndFolderPeek();
                 Check(card.PeekImage == null && ReferenceEquals(card.DisplayThumb, card.Thumb) && card.PeekVisibility == Visibility.Collapsed,
                     $"vistazo {label}: al salir, la miniatura de siempre");
@@ -407,12 +477,40 @@ public partial class MainWindow
             }
             dropped = _player.DroppedFrames;
             clock.Restart();
-            await PeekCard(_folderItems.First(i => i.Name.StartsWith("4k 1", StringComparison.Ordinal)), "4K");
+            await PeekCard(_folderItems.First(i => i.Name.StartsWith("4k 1", StringComparison.Ordinal)), "4K", placed: false);
             lost = _player.DroppedFrames - dropped;
             seconds = clock.Elapsed.TotalSeconds;
             Check(!_nav.Paused && lost <= Math.Max(2, baseline * seconds / 6 * 2),
                 $"reproduciendo mientras se hace el vistazo 4K: {lost} frames perdidos en {seconds:0.0} s");
             await PeekCard(_folderItems.First(i => i.Name.StartsWith("1080p", StringComparison.Ordinal)), "1080p");
+
+            // ---- Vistazo con keyframes muy separados ----
+            NavigateFolder(rootGop);
+            Check(await Until(() => DataStore.SamePath(_folderPath!, rootGop) && _folderItems.Count == 2 && _folderItems.All(i => i.Info != null), 20000),
+                $"carpeta con keyframes muy separados: {Names()}");
+            await PeekCard(_folderItems.First(i => i.Name.StartsWith("largo", StringComparison.Ordinal)), "keyframe cada 100 s");
+            await PeekCard(_folderItems.First(i => i.Name.StartsWith("corto", StringComparison.Ordinal)), "8 s con un keyframe");
+
+            // ---- Con muchos vídeos, el vistazo va por delante de sus miniaturas ----
+            var preempted = _folderThumbs.Preemptions;
+            made = _folderThumbs.Timings.Count;
+            NavigateFolder(rootMany);
+            await Until(() => DataStore.SamePath(_folderPath!, rootMany) && _folderItems.Count == 40, 5000);
+            await Until(() => _folderThumbs.Timings.Count > made, 10000);
+            if (_folderItems.FirstOrDefault(i => i.Thumb == null && i.Key != null) is { } waiting)
+            {
+                var hoverClock = Stopwatch.StartNew();
+                PeekFolderItem(waiting, 4);
+                var firstFrame = await Until(() => waiting.PeekImage != null, 10000) ? hoverClock.ElapsedMilliseconds : -1;
+                var allTen = await Until(() => _peekFrames.TryGetValue(waiting.Key!, out var f) && f.All(x => x != null), 20000) ? hoverClock.ElapsedMilliseconds : -1;
+                Check(firstFrame is >= 0 and < 1500 && allTen >= 0,
+                    $"con {_folderItems.Count} vídeos 4K haciéndose ({_folderThumbs.Timings.Count - made} hechos), el vistazo va primero: el primer frame en {firstFrame} ms, los 10 en {allTen} ms ({_folderThumbs.Preemptions - preempted} miniatura dejada para después)");
+                EndFolderPeek();
+                var resumed = _folderThumbs.Timings.Count;
+                Check(await Until(() => _folderThumbs.Timings.Count > resumed, 10000), "y luego siguen las miniaturas");
+            }
+            else
+                Check(false, "con muchos vídeos: no quedó ninguna tarjeta sin miniatura para probar");
         }
         catch (Exception e)
         {
@@ -444,8 +542,9 @@ public partial class MainWindow
             await Task.Delay(1500);
             try
             {
-                Directory.Delete(root, recursive: true);
-                Directory.Delete(root4k, recursive: true);
+                foreach (var folder in new[] { root, root4k, rootGop, rootMany })
+                    if (Directory.Exists(folder))
+                        Directory.Delete(folder, recursive: true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

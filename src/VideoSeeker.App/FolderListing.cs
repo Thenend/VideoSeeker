@@ -55,6 +55,8 @@ public sealed class FolderItem : INotifyPropertyChanged
     private string? _letter;
     private ImageSource? _peekImage;
     private int _peekIndex = -1;
+    private bool[] _peekReady = new bool[FolderThumbnails.PeekFrames];
+    private string _peekTime = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -165,7 +167,7 @@ public sealed class FolderItem : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Vistazo: cuál de los 10 frames toca (la marca azul de abajo); -1 sin vistazo.</summary>
+    /// <summary>Vistazo: cuál de los 10 frames toca (el segmento azul de abajo); -1 sin vistazo.</summary>
     public int PeekIndex
     {
         get => _peekIndex;
@@ -174,13 +176,61 @@ public sealed class FolderItem : INotifyPropertyChanged
             if (_peekIndex == value)
                 return;
             _peekIndex = value;
-            Changed(nameof(PeekIndex), nameof(PeekVisibility), nameof(PeekBefore), nameof(PeekAfter));
+            Changed(nameof(PeekIndex), nameof(PeekVisibility), nameof(PeekSegments));
+        }
+    }
+
+    /// <summary>Vistazo: los frames ya hechos (sus segmentos abajo se van llenando).</summary>
+    public void SetPeekReady(bool[] ready)
+    {
+        if (_peekReady.AsSpan().SequenceEqual(ready))
+            return;
+        _peekReady = [.. ready];
+        Changed(nameof(PeekSegments));
+    }
+
+    /// <summary>Vistazo: el instante del frame que se ve, en una esquina; vacío si aún no hay ninguno.</summary>
+    public string PeekTime
+    {
+        get => _peekTime;
+        set
+        {
+            if (_peekTime == value)
+                return;
+            _peekTime = value;
+            Changed(nameof(PeekTime), nameof(PeekTimeVisibility));
         }
     }
 
     public Visibility PeekVisibility => _peekIndex >= 0 ? Visibility.Visible : Visibility.Collapsed;
-    public GridLength PeekBefore => new(Math.Max(0, _peekIndex), GridUnitType.Star);
-    public GridLength PeekAfter => new(Math.Max(0, FolderThumbnails.PeekFrames - 1 - _peekIndex), GridUnitType.Star);
+    public Visibility PeekTimeVisibility => _peekIndex >= 0 && _peekTime.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    // Los 10 segmentos de abajo: el del ratón en azul (apagado si aún no está), los hechos en claro y los que faltan,
+    // oscuros.
+    private static readonly Brush SegmentReady = Frozen(Color.FromArgb(0xB0, 0xE6, 0xE8, 0xEC));
+    private static readonly Brush SegmentMissing = Frozen(Color.FromArgb(0x50, 0x80, 0x84, 0x8C));
+    private static Brush? _segmentCurrent, _segmentWaiting;
+
+    private static Brush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    public IReadOnlyList<Brush> PeekSegments
+    {
+        get
+        {
+            var accent = (Application.Current?.TryFindResource("Accent") as SolidColorBrush)?.Color ?? Color.FromRgb(0x3B, 0x8E, 0xEA);
+            _segmentCurrent ??= Frozen(accent);
+            _segmentWaiting ??= Frozen(Color.FromArgb(0x70, accent.R, accent.G, accent.B));
+            var segments = new Brush[FolderThumbnails.PeekFrames];
+            for (var i = 0; i < segments.Length; i++)
+                segments[i] = i == _peekIndex ? _peekReady[i] ? _segmentCurrent : _segmentWaiting : _peekReady[i] ? SegmentReady : SegmentMissing;
+            return segments;
+        }
+    }
 
     public string Glyph => IsDrive ? Network ? GlyphNetwork : GlyphDrive : IsFolder ? GlyphFolder : Cloud ? GlyphCloud : _thumb == null && _info is { Failed: true } ? GlyphFilm : "";
     public Visibility GlyphVisibility => Glyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -253,15 +253,25 @@
                                             </Grid.ColumnDefinitions>
                                             <Rectangle Fill="{StaticResource Accent}" />
                                         </Grid>
-                                        <!-- Vistazo: cuál de los 10 frames se ve (tapa la de hasta dónde se vio). -->
-                                        <Grid Visibility="{Binding PeekVisibility}" Height="3" VerticalAlignment="Bottom" Background="#B0101215">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="{Binding PeekBefore}" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="{Binding PeekAfter}" />
-                                            </Grid.ColumnDefinitions>
-                                            <Rectangle Grid.Column="1" Fill="{StaticResource Accent}" />
-                                        </Grid>
+                                        <!-- Vistazo: el instante del frame que se ve, abajo a la izquierda, y 10 segmentos (tapan la línea de
+                                             hasta dónde se vio): el del ratón en azul, los hechos en claro, los que faltan oscuros. -->
+                                        <Border Visibility="{Binding PeekTimeVisibility}" Background="#D0101215" CornerRadius="2"
+                                                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="3,3,3,6" Padding="4,0">
+                                            <TextBlock Text="{Binding PeekTime}" Foreground="{StaticResource Fg}" FontFamily="Consolas" FontSize="11" />
+                                        </Border>
+                                        <ItemsControl Visibility="{Binding PeekVisibility}" ItemsSource="{Binding PeekSegments}" Height="3"
+                                                      VerticalAlignment="Bottom" Background="#C0101215" IsHitTestVisible="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Rectangle Fill="{Binding}" Margin="0.5,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </Grid>
                                 </Border>
                                 <TextBlock Text="{Binding Name}" FontSize="12" Margin="1,3,1,0" Height="32" TextWrapping="Wrap"

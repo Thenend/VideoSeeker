@@ -567,6 +567,8 @@ public sealed class SpanishStrings : Strings
     public override string FolderPlacesTip => "Unidades y carpetas recientes";
     public override string FolderDrives => "Unidades";
     public override string FolderRecent => "Carpetas recientes";
+    public override string FolderRecentRemove => "Quitar de la lista (Supr)";
+    public override string FolderRecentClear => "Borrar las carpetas recientes";
     public override string FolderLocalDisk => "Disco local";
     public override string UseFrameAsVideoThumbnail => "Usar este frame como miniatura del vídeo";
     public override string ResetVideoThumbnail => "Volver a la miniatura automática";

@@ -567,6 +567,8 @@ public sealed class GermanStrings : Strings
     public override string FolderPlacesTip => "Laufwerke und zuletzt geöffnete Ordner";
     public override string FolderDrives => "Laufwerke";
     public override string FolderRecent => "Zuletzt geöffnete Ordner";
+    public override string FolderRecentRemove => "Aus der Liste entfernen (Entf)";
+    public override string FolderRecentClear => "Zuletzt verwendete Ordner löschen";
     public override string FolderLocalDisk => "Lokaler Datenträger";
     public override string UseFrameAsVideoThumbnail => "Diesen Frame als Vorschaubild des Videos verwenden";
     public override string ResetVideoThumbnail => "Wieder das automatische Vorschaubild verwenden";

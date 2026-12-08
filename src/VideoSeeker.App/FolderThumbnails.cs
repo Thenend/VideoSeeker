@@ -24,10 +24,22 @@ public sealed class FolderThumbInfo
     public bool Failed { get; set; }
 }
 
+/// <summary>El vistazo guardado de un vídeo (&lt;clave&gt;.peek2.jpg): cuándo salió por última vez y el instante de cada frame.</summary>
+public sealed class FolderPeekInfo
+{
+    public DateTime Seen { get; set; }
+    public double[] Times { get; set; } = [];
+}
+
 public sealed class FolderThumbIndex
 {
     public Dictionary<string, FolderThumbInfo> Videos { get; set; } = [];
-    /// <summary>Vídeos con su tira del vistazo (&lt;clave&gt;.peek.jpg) y cuándo salieron por última vez.</summary>
+    /// <summary>Vídeos con su tira del vistazo.</summary>
+    public Dictionary<string, FolderPeekInfo> PeekStrips { get; set; } = [];
+    /// <summary>
+    /// Los de la primera versión (&lt;clave&gt;.peek.jpg, solo keyframes: en vídeos cortos o con keyframes muy separados,
+    /// frames repetidos). Se borran al arrancar y se vuelven a hacer.
+    /// </summary>
     public Dictionary<string, DateTime> Peeks { get; set; } = [];
 }
 
@@ -41,8 +53,9 @@ public readonly record struct FolderThumbJob(string Key, string Path, double? Ti
 /// movido de carpeta conserva la suya.
 /// Se hacen de una en una en un hilo propio en el modo de segundo plano de Windows (CPU y disco con la prioridad más
 /// baja), con 2 hilos de decodificación, en el orden que pida la tira (<see cref="SetWanted"/>): lo visible primero.
-/// Por delante de esa cola, el vistazo de la tarjeta bajo el ratón (<see cref="RequestPeek"/>): 10 keyframes del 5 % al
-/// 95 %, guardados juntos en &lt;clave&gt;.peek.jpg. Las elegidas a mano tienen su propia clave (<see cref="ManualKeyOf"/>).
+/// Por delante de esa cola (la que se está haciendo se deja y se retoma luego), el vistazo de la tarjeta bajo el ratón
+/// (<see cref="RequestPeek"/>): 10 frames del 5 % al 95 %, guardados juntos en &lt;clave&gt;.peek2.jpg, con el instante de
+/// cada uno en el índice. Las elegidas a mano tienen su propia clave (<see cref="ManualKeyOf"/>).
 /// </summary>
 public sealed class FolderThumbnails : IDisposable
 {
@@ -67,6 +80,8 @@ public sealed class FolderThumbnails : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private CancellationTokenSource? _current;
     private string? _currentKey;
+    // La miniatura que se dejó para hacer antes un vistazo: vuelve a la cola, la primera.
+    private bool _preempted;
     private Thread? _worker;
     // Grabándose: la clave y cuándo volver a mirarlo.
     private readonly Dictionary<string, DateTime> _deferred = [];
@@ -80,7 +95,7 @@ public sealed class FolderThumbnails : IDisposable
     private readonly List<string> _peekPartialOrder = [];
     private readonly HashSet<string> _peekFailed = [];
 
-    private sealed record PeekFrameData(byte[] Pixels, int Width, int Height, ImageSource Image);
+    private sealed record PeekFrameData(byte[] Pixels, int Width, int Height, ImageSource Image, double Time);
 
     /// <summary>Una miniatura nueva (en el hilo de la interfaz): su clave, lo sabido del vídeo y la imagen (null si no se pudo).</summary>
     public event Action<string, FolderThumbInfo, ImageSource?>? Ready;
@@ -89,8 +104,10 @@ public sealed class FolderThumbnails : IDisposable
     public List<(double Ms, int Width, int Height, string Name)> Timings { get; } = [];
     /// <summary>Para la autoprueba: lo que tardó cada vistazo entero (ms).</summary>
     public List<(double Ms, int Width, int Height, string Name)> PeekTimings { get; } = [];
-    /// <summary>Un frame del vistazo (en el hilo de la interfaz): la clave, cuál (0–9) y la imagen.</summary>
-    public event Action<string, int, ImageSource>? PeekFrame;
+    /// <summary>Un frame del vistazo (en el hilo de la interfaz): la clave, cuál (0–9), la imagen y su instante.</summary>
+    public event Action<string, int, ImageSource, double>? PeekFrame;
+    /// <summary>Para la autoprueba: cuántas miniaturas se dejaron a medias para hacer antes un vistazo.</summary>
+    public int Preemptions { get; private set; }
     /// <summary>Para la autoprueba: si está haciendo una ahora mismo.</summary>
     public bool Busy { get { lock (_gate) return _currentKey != null || _peekKey != null; } }
 
@@ -107,9 +124,10 @@ public sealed class FolderThumbnails : IDisposable
             _saveTimer.Stop();
             SaveIndex();
         };
-        // Al arrancar, en segundo plano: fuera las de vídeos que llevan 6 meses sin verse.
+        // Al arrancar, en segundo plano: fuera los vistazos de la primera versión y, al rato, lo que lleve 6 meses sin verse.
         _ = Task.Run(async () =>
         {
+            ForgetOldPeeks();
             await Task.Delay(TimeSpan.FromSeconds(20), _stop.Token);
             CleanUp();
         });
@@ -131,7 +149,7 @@ public sealed class FolderThumbnails : IDisposable
 
     public string JpegOf(string key) => Path.Combine(_folder, key + ".jpg");
 
-    private string PeekJpegOf(string key) => Path.Combine(_folder, key + ".peek.jpg");
+    private string PeekJpegOf(string key) => Path.Combine(_folder, key + ".peek2.jpg");
 
     /// <summary>Dónde cae cada frame del vistazo (0–9), en fracción del vídeo.</summary>
     public static double PeekAt(int index) => 0.05 + 0.9 * index / (PeekFrames - 1);
@@ -150,9 +168,9 @@ public sealed class FolderThumbnails : IDisposable
         {
             var now = DateTime.UtcNow;
             var changed = false;
-            if (_index.Peeks.TryGetValue(key, out var peek) && now - peek > TimeSpan.FromDays(1))
+            if (_index.PeekStrips.TryGetValue(key, out var peek) && now - peek.Seen > TimeSpan.FromDays(1))
             {
-                _index.Peeks[key] = now;
+                peek.Seen = now;
                 changed = true;
             }
             if (_index.Videos.TryGetValue(key, out var info) && now - info.Seen > TimeSpan.FromDays(1))
@@ -201,18 +219,19 @@ public sealed class FolderThumbnails : IDisposable
     public bool HasPeek(string key)
     {
         lock (_gate)
-            return _index.Peeks.ContainsKey(key);
+            return _index.PeekStrips.ContainsKey(key);
     }
 
     /// <summary>
     /// El ratón entró en la miniatura de un vídeo sin vistazo: se hace antes que lo demás, empezando por el frame
-    /// "focus" (0–9). Si se estaba haciendo el de otra tarjeta, se deja (lo hecho se guarda para seguir luego).
+    /// "focus" (0–9). Si se estaba haciendo el de otra tarjeta, se deja (lo hecho se guarda para seguir luego); si se
+    /// estaba haciendo una miniatura, también (vuelve a la cola, la primera).
     /// </summary>
     public void RequestPeek(string key, string path, int focus)
     {
         lock (_gate)
         {
-            if (_index.Peeks.ContainsKey(key) || _peekFailed.Contains(key))
+            if (_index.PeekStrips.ContainsKey(key) || _peekFailed.Contains(key))
                 return;
             _peekFocus = focus;
             if (_peekKey == key || _peekWanted?.Key == key)
@@ -220,6 +239,11 @@ public sealed class FolderThumbnails : IDisposable
             _peekWanted = (key, path);
             if (_peekKey != null)
                 _peekCts?.Cancel();
+            else if (_currentKey != null)
+            {
+                _preempted = true;
+                _current?.Cancel();
+            }
         }
         StartWorker();
         _signal.Set();
@@ -244,14 +268,17 @@ public sealed class FolderThumbnails : IDisposable
         }
     }
 
-    /// <summary>Los 10 frames del vistazo guardado (fuera del hilo de la interfaz); null si no está.</summary>
-    public Task<ImageSource[]?> LoadPeekAsync(string key) => Task.Run<ImageSource[]?>(() =>
+    /// <summary>Los 10 frames del vistazo guardado y sus instantes (fuera del hilo de la interfaz); null si no está.</summary>
+    public Task<(ImageSource[] Frames, double[] Times)?> LoadPeekAsync(string key) => Task.Run<(ImageSource[] Frames, double[] Times)?>(() =>
     {
-        if (LoadJpeg(PeekJpegOf(key)) is not BitmapSource strip || strip.PixelWidth < PeekFrames)
+        double[] times;
+        lock (_gate)
+            times = _index.PeekStrips.TryGetValue(key, out var info) && info.Times.Length == PeekFrames ? info.Times : [];
+        if (times.Length == 0 || LoadJpeg(PeekJpegOf(key)) is not BitmapSource strip || strip.PixelWidth < PeekFrames)
         {
             // Borrada (o rota): se olvida, para volver a hacerla.
             lock (_gate)
-                _indexDirty |= _index.Peeks.Remove(key);
+                _indexDirty |= _index.PeekStrips.Remove(key);
             return null;
         }
         var width = strip.PixelWidth / PeekFrames;
@@ -262,7 +289,7 @@ public sealed class FolderThumbnails : IDisposable
             frame.Freeze();
             frames[i] = frame;
         }
-        return frames;
+        return (frames, times);
     });
 
     // ---- Elegidas a mano ----
@@ -294,7 +321,7 @@ public sealed class FolderThumbnails : IDisposable
         lock (_gate)
         {
             _index.Videos.Remove(key);
-            _index.Peeks.Remove(key);
+            _index.PeekStrips.Remove(key);
             _indexDirty = true;
         }
         DeleteFiles(key);
@@ -373,6 +400,13 @@ public sealed class FolderThumbnails : IDisposable
             }
             catch (OperationCanceledException)
             {
+                // Dejada para hacer antes un vistazo: vuelve a la cola, la primera.
+                lock (_gate)
+                    if (_preempted && next is { } left && !_index.Videos.ContainsKey(left.Key) && !_wanted.Any(w => w.Key == left.Key))
+                    {
+                        _wanted.Insert(0, left);
+                        Preemptions++;
+                    }
             }
             finally
             {
@@ -380,6 +414,7 @@ public sealed class FolderThumbnails : IDisposable
                 {
                     _currentKey = null;
                     _peekKey = null;
+                    _preempted = false;
                 }
                 cts.Dispose();
             }
@@ -466,7 +501,12 @@ public sealed class FolderThumbnails : IDisposable
 
     /// <summary>
     /// Los 10 frames del vistazo, uno a uno empezando por el más cercano al ratón (avisa de cada uno en cuanto está), y
-    /// al acabar, la tira entera en un JPEG. Solo keyframes, como la miniatura: uno por punto.
+    /// al acabar, la tira entera en un JPEG con el instante de cada uno en el índice.
+    /// Cada frame es el de su punto o uno cerca, siempre entre el punto anterior y el suyo (así nunca se repiten y van en
+    /// orden): el keyframe de antes (un solo frame, lo más barato) si cae a menos de 3/4 del hueco entre puntos; si no
+    /// (vídeos cortos o con keyframes muy separados, donde varios puntos caerían en el mismo keyframe), se decodifica
+    /// desde él hasta el punto, seguido (los puntos que siguen, sin volver a buscar). Con un límite por frame (en 4K con
+    /// keyframes cada 10 s, llegar costaría segundos): pasado, el último al que se llegó, con su instante.
     /// </summary>
     private void MakePeek(string key, string path, CancellationToken token)
     {
@@ -489,7 +529,7 @@ public sealed class FolderThumbnails : IDisposable
         // Los ya hechos (de una vez anterior, a medias), por si la tarjeta los olvidó.
         for (var i = 0; i < PeekFrames; i++)
             if (frames[i] is { } done)
-                PostPeek(key, i, done.Image);
+                PostPeek(key, i, done.Image, done.Time);
         var tried = frames.Select(f => f != null).ToArray();
         var (videoWidth, videoHeight) = (0, 0);
         try
@@ -497,31 +537,75 @@ public sealed class FolderThumbnails : IDisposable
             using var decoder = new Thumbnailer(path, threads: 2);
             (videoWidth, videoHeight) = (decoder.VideoWidth, decoder.VideoHeight);
             var duration = decoder.Duration;
+            decoder.LoadIndex();
+            var near = duration * 0.9 / (PeekFrames - 1) * 0.75;
+            double At(int i) => duration * PeekAt(i);
+            // Los que hay que decodificar hasta el punto (null: aún no se sabe). En vídeos de menos de 2 s, todos.
+            var exact = new bool?[PeekFrames];
+            bool Exact(int i)
+            {
+                if (exact[i] is { } known)
+                    return known;
+                if (duration < 2)
+                    return (exact[i] = true).Value;
+                if (decoder.KeyframeBefore(At(i)) is not { } keyframe)
+                    return false; // sin índice: se prueba el keyframe y se mira dónde cayó
+                return (exact[i] = At(i) - keyframe > near).Value;
+            }
+            // Orden: primero el del ratón; tras uno decodificado hasta su punto, los que falten por delante, seguidos; luego
+            // los baratos (keyframe) según el ratón y, al final, los decodificados que queden, del primero en adelante
+            // (seguidos otra vez). Si el ratón se mueve, otra vez el suyo primero.
+            int? run = null;
+            var lastFocus = -1;
             while (true)
             {
                 int focus;
                 lock (_gate)
                     focus = _peekFocus;
                 var next = -1;
-                for (var d = 0; d < PeekFrames && next < 0; d++)
-                    foreach (var i in new[] { focus - d, focus + d })
-                        if (i >= 0 && i < PeekFrames && !tried[i])
-                        {
+                if (focus == lastFocus && run is { } last)
+                    for (var i = last + 1; i < PeekFrames && next < 0; i++)
+                        if (!tried[i] && Exact(i))
                             next = i;
-                            break;
-                        }
                 if (next < 0)
-                    break;
+                {
+                    run = null;
+                    IEnumerable<int> ByFocus() => Enumerable.Range(0, PeekFrames).SelectMany(d => d == 0 ? [focus] : new[] { focus - d, focus + d })
+                        .Where(i => i >= 0 && i < PeekFrames && !tried[i]);
+                    next = focus != lastFocus ? ByFocus().FirstOrDefault(-1)
+                        : ByFocus().Where(i => !Exact(i)).FirstOrDefault(-1) is var cheap and >= 0 ? cheap
+                        : Enumerable.Range(0, PeekFrames).FirstOrDefault(i => !tried[i], -1);
+                    if (next < 0)
+                        break;
+                    lastFocus = focus;
+                }
                 token.ThrowIfCancellationRequested();
                 tried[next] = true;
-                var at = duration * PeekAt(next);
-                var image = duration < 2 ? decoder.Grab(at, Width, token) : decoder.GrabKeyframe(at, Width, token) ?? decoder.Grab(at, Width, token);
+                var at = At(next);
+                (byte[] Pixels, int Width, int Height)? image = null;
+                if (!Exact(next))
+                {
+                    image = decoder.GrabKeyframe(at, Width, token);
+                    // Sin índice, o el índice mentía: si cayó lejos del punto, no vale.
+                    if (image != null && (double.IsNaN(decoder.LastTime) || at - decoder.LastTime > near || decoder.LastTime - at > near))
+                        image = null;
+                    if (image == null)
+                        exact[next] = true;
+                }
+                if (image == null)
+                {
+                    image = decoder.Grab(at, Width, token, sequential: true, pastKeyframes: true, budget: ExactBudget);
+                    run = next;
+                }
+                else
+                    run = null;
                 if (image is not { } got)
                     continue;
+                var time = double.IsNaN(decoder.LastTime) ? at : decoder.LastTime;
                 var bitmap = BitmapSource.Create(got.Width, got.Height, 96, 96, PixelFormats.Bgra32, null, got.Pixels, got.Width * 4);
                 bitmap.Freeze();
-                frames[next] = new PeekFrameData(got.Pixels, got.Width, got.Height, bitmap);
-                PostPeek(key, next, bitmap);
+                frames[next] = new PeekFrameData(got.Pixels, got.Width, got.Height, bitmap, time);
+                PostPeek(key, next, bitmap, time);
             }
         }
         catch (Exception e) when (e is FFmpegException or IOException or UnauthorizedAccessException)
@@ -530,7 +614,7 @@ public sealed class FolderThumbnails : IDisposable
                 _peekFailed.Add(key);
             return;
         }
-        // La tira: los 10 seguidos (uno que no salió, con el de al lado).
+        // La tira: los 10 seguidos (uno que no salió, con el de al lado, y su instante).
         var made = frames.Where(f => f != null).Select(f => f!).ToList();
         if (made.Count == 0)
         {
@@ -540,12 +624,14 @@ public sealed class FolderThumbnails : IDisposable
         }
         var (w, h) = (made[0].Width, made[0].Height);
         var strip = new byte[w * 4 * PeekFrames * h];
+        var times = new double[PeekFrames];
         for (var i = 0; i < PeekFrames; i++)
         {
             var frame = Enumerable.Range(0, PeekFrames).Select(d => i - d >= 0 && frames[i - d] is { } a ? a : i + d < PeekFrames && frames[i + d] is { } b ? b : null)
                 .First(f => f != null)!;
             if (frame.Width != w || frame.Height != h)
                 frame = made[0];
+            times[i] = frame.Time;
             for (var y = 0; y < h; y++)
                 Buffer.BlockCopy(frame.Pixels, y * w * 4, strip, (y * w * PeekFrames + i * w) * 4, w * 4);
         }
@@ -559,7 +645,7 @@ public sealed class FolderThumbnails : IDisposable
         }
         lock (_gate)
         {
-            _index.Peeks[key] = DateTime.UtcNow;
+            _index.PeekStrips[key] = new FolderPeekInfo { Seen = DateTime.UtcNow, Times = times };
             _indexDirty = true;
             _peekPartial.Remove(key);
             _peekPartialOrder.Remove(key);
@@ -568,8 +654,11 @@ public sealed class FolderThumbnails : IDisposable
         _dispatcher.BeginInvoke(() => _saveTimer.Start());
     }
 
-    private void PostPeek(string key, int index, ImageSource image) =>
-        _dispatcher.BeginInvoke(() => PeekFrame?.Invoke(key, index, image));
+    // Lo más que se decodifica para llegar a un punto del vistazo (luego, el frame al que se llegó).
+    private static readonly TimeSpan ExactBudget = TimeSpan.FromSeconds(1);
+
+    private void PostPeek(string key, int index, ImageSource image, double time) =>
+        _dispatcher.BeginInvoke(() => PeekFrame?.Invoke(key, index, image, time));
 
     // ---- Elegir el frame ----
 
@@ -674,7 +763,7 @@ public sealed class FolderThumbnails : IDisposable
             if (!_indexDirty)
                 return;
             _indexDirty = false;
-            copy = new FolderThumbIndex { Videos = new(_index.Videos), Peeks = new(_index.Peeks) };
+            copy = new FolderThumbIndex { Videos = new(_index.Videos), PeekStrips = new(_index.PeekStrips) };
         }
         try
         {
@@ -692,11 +781,11 @@ public sealed class FolderThumbnails : IDisposable
         lock (_gate)
         {
             gone = [.. _index.Videos.Where(v => v.Value.Seen < cutoff).Select(v => v.Key)
-                .Concat(_index.Peeks.Where(p => p.Value < cutoff && !_index.Videos.ContainsKey(p.Key)).Select(p => p.Key)).Distinct()];
+                .Concat(_index.PeekStrips.Where(p => p.Value.Seen < cutoff && !_index.Videos.ContainsKey(p.Key)).Select(p => p.Key)).Distinct()];
             foreach (var key in gone)
             {
                 _index.Videos.Remove(key);
-                _index.Peeks.Remove(key);
+                _index.PeekStrips.Remove(key);
             }
             if (gone.Count > 0)
                 _indexDirty = true;
@@ -705,6 +794,29 @@ public sealed class FolderThumbnails : IDisposable
             DeleteFiles(key);
         if (gone.Count > 0)
             _dispatcher.BeginInvoke(SaveIndex);
+    }
+
+    // Los vistazos de la primera versión: fuera (se vuelven a hacer al pasar el ratón).
+    private void ForgetOldPeeks()
+    {
+        List<string> old;
+        lock (_gate)
+        {
+            old = [.. _index.Peeks.Keys];
+            if (old.Count == 0)
+                return;
+            _index.Peeks.Clear();
+            _indexDirty = true;
+        }
+        foreach (var key in old)
+            try
+            {
+                File.Delete(Path.Combine(_folder, key + ".peek.jpg"));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        _dispatcher.BeginInvoke(SaveIndex);
     }
 
     private void DeleteFiles(string key)
