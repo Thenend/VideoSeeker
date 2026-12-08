@@ -39,6 +39,8 @@ public sealed class Settings
     public bool FolderSortDescending { get; set; } = true;
     /// <summary>La última carpeta que se vio en el explorador (para abrir la app sin vídeo).</summary>
     public string? FolderLast { get; set; }
+    /// <summary>Las últimas carpetas vistas en el explorador (la más reciente primero), para el desplegable de la ruta.</summary>
+    public List<string> FolderRecent { get; set; } = [];
 
     // ---- Ventana de ajustes ----
 
@@ -206,6 +208,8 @@ public sealed class VideoEntry
     /// <summary>Fps del contenedor, para los timecodes de sus bookmarks en el panel sin abrirlo; 0 si no se sabe.</summary>
     public double Fps { get; set; }
     public DateTime LastOpened { get; set; }
+    /// <summary>Instante del frame elegido como su miniatura en el explorador de carpetas; null, la automática.</summary>
+    public double? ThumbTime { get; set; }
 }
 
 /// <summary>Historial de vídeos guardado entre sesiones (history.json, con el ajuste KeepVideoHistory).</summary>

@@ -562,4 +562,13 @@ public sealed class FrenchStrings : Strings
     public override string FolderGripTip => "Faites glisser pour changer la taille des miniatures (double-clic : taille normale). Aussi Ctrl + molette";
     public override string FolderShowInExplorer => "Afficher dans l'Explorateur";
     public override string CompareWithThisFile => "Comparer avec cette vidéo";
+    public override string FolderSearchPlaceholder => "Rechercher dans le dossier";
+    public override string FolderNoMatches => "Aucun nom ne correspond";
+    public override string FolderPlacesTip => "Lecteurs et dossiers récents";
+    public override string FolderDrives => "Lecteurs";
+    public override string FolderRecent => "Dossiers récents";
+    public override string FolderLocalDisk => "Disque local";
+    public override string UseFrameAsVideoThumbnail => "Utiliser cette image comme miniature de la vidéo";
+    public override string ResetVideoThumbnail => "Revenir à la miniature automatique";
+    public override string VideoThumbnailSet => "Miniature de la vidéo modifiée";
 }

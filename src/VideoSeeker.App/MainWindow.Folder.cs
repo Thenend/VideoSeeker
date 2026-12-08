@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using VideoSeeker.App.Data;
+using VideoSeeker.Inspect;
 
 namespace VideoSeeker.App;
 
@@ -17,20 +18,28 @@ namespace VideoSeeker.App;
 /// como a mano (donde se dejó, al historial, el panel a «Este vídeo») y el teclado vuelve al vídeo; con la tira teniendo
 /// el teclado (Ctrl + E): ← → Inicio Fin, Intro abre sin soltarlo, Esc o un clic fuera lo devuelven. Ctrl + Re Pág /
 /// Av Pág, el vídeo anterior / siguiente de la carpeta en el mismo orden (también con la tira cerrada).
+/// Fase 2: vistazo al mover el ratón por una miniatura (10 frames), miniatura elegida a mano (menú de la imagen),
+/// buscador de la carpeta (Ctrl + F con el teclado en la tira) y, en la ruta, unidades y carpetas recientes (▾); al
+/// subir desde la raíz de una unidad, las unidades como tarjetas.
 /// </summary>
 public partial class MainWindow
 {
     private const double MinFolderThumb = 54, MaxFolderThumb = 270;
     // Lo que añade cada tarjeta a su miniatura a lo ancho: borde (2 + 2), relleno (3 + 3) y separación (4).
     private const double FolderCardChrome = 14;
+    private const int MaxRecentFolders = 10;
 
     private FolderThumbnails _folderThumbs = null!;
+    /// <summary>Todas las tarjetas de la carpeta, en orden (Ctrl + Re Pág / Av Pág van por estas).</summary>
+    private List<FolderItem> _folderAll = [];
+    /// <summary>Las que se ven: las que pasan el buscador.</summary>
     private ObservableCollection<FolderItem> _folderItems = [];
-    /// <summary>La carpeta que enseña la tira (null hasta abrirla por primera vez).</summary>
+    /// <summary>La carpeta que enseña la tira (null hasta abrirla por primera vez; <see cref="FolderListing.DrivesPath"/>, las unidades).</summary>
     private string? _folderPath;
     // El vídeo abierto cambió de carpeta con la tira cerrada: al abrirla, va a la suya.
     private bool _folderFollowPending;
     private int _folderGeneration;
+    private bool _folderUnavailable;
     private FileSystemWatcher? _folderWatcher;
     private readonly DispatcherTimer _folderRelistTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _folderSizeSave = new() { Interval = TimeSpan.FromMilliseconds(600) };
@@ -42,14 +51,27 @@ public partial class MainWindow
     private FolderItem? _folderPress;
     private Point _folderPressAt;
     private bool _folderHadKeyboard, _folderDragging;
+    // Buscador: el texto sin tildes ni mayúsculas.
+    private string _folderFilter = "";
+    // Vistazo: los frames de los últimos vídeos por los que pasó el ratón (null los que faltan) y la tarjeta de ahora.
+    private readonly Dictionary<string, ImageSource?[]> _peekFrames = [];
+    private readonly List<string> _peekOrder = [];
+    private FolderItem? _peekItem;
 
     /// <summary>Para la autoprueba: cuántas veces se rehízo la lista y se recolocó el desplazamiento.</summary>
     private int _folderListings;
+
+    private bool FolderShowsDrives => _folderPath == FolderListing.DrivesPath;
+
+    // La misma carpeta (la vista de unidades no es una ruta).
+    private static bool SameFolder(string a, string b) =>
+        a == FolderListing.DrivesPath || b == FolderListing.DrivesPath ? a == b : DataStore.SamePath(a, b);
 
     private void InitFolder()
     {
         _folderThumbs = new FolderThumbnails(_store.Folder, _ffmpegReady, Dispatcher);
         _folderThumbs.Ready += OnFolderThumbReady;
+        _folderThumbs.PeekFrame += OnFolderPeekFrame;
         FolderList.ItemsSource = _folderItems;
         ApplyFolderThumbSize(_store.Settings.FolderThumbHeight);
         _folderRelistTimer.Tick += (_, _) =>
@@ -70,8 +92,11 @@ public partial class MainWindow
         FolderList.PreviewMouseMove += OnFolderMouseMove;
         FolderList.PreviewMouseLeftButtonUp += OnFolderMouseUp;
         FolderList.PreviewMouseRightButtonUp += OnFolderRightClick;
+        FolderList.MouseLeave += (_, _) => EndFolderPeek();
         FolderList.SizeChanged += (_, _) => QueueFolderWanted();
         FolderPathHost.SizeChanged += (_, _) => FitFolderPath();
+        FolderSearch.TextChanged += OnFolderSearchChanged;
+        FolderSearch.PreviewKeyDown += OnFolderSearchKeyDown;
         // Arrastrando una tarjeta: soltarla en la propia tira no hace nada (fuera, en la imagen, abre o compara).
         FolderStrip.PreviewDragOver += (_, e) =>
         {
@@ -109,7 +134,7 @@ public partial class MainWindow
     /// <summary>Ctrl + E: la abre y le da el teclado; abierta, le da el teclado; con el teclado, la cierra.</summary>
     private void OnFolderShortcut()
     {
-        if (FolderReveal.IsOpen && FolderList.IsKeyboardFocusWithin)
+        if (FolderReveal.IsOpen && FolderStrip.IsKeyboardFocusWithin)
         {
             ShowFolderStrip(false);
             return;
@@ -135,13 +160,15 @@ public partial class MainWindow
             var videoFolder = _currentPath != null ? Path.GetDirectoryName(Path.GetFullPath(_currentPath)) : null;
             var target = videoFolder != null && (_folderFollowPending || _folderPath == null) ? videoFolder : _folderPath ?? StartFolder();
             _folderFollowPending = false;
-            NavigateFolder(target, reveal: _currentPath, keepScroll: _folderPath != null && DataStore.SamePath(target, _folderPath));
+            NavigateFolder(target, reveal: _currentPath, keepScroll: _folderPath != null && SameFolder(target, _folderPath));
         }
         else if (!open && was)
         {
-            if (FolderList.IsKeyboardFocusWithin)
+            if (FolderStrip.IsKeyboardFocusWithin)
                 ReturnFocusToVideo();
             _folderThumbs.SetWanted([]);
+            _folderThumbs.CancelPeek();
+            EndFolderPeek();
             StopWatchingFolder();
         }
     }
@@ -156,7 +183,8 @@ public partial class MainWindow
             return;
         }
         _folderFocusPending = false;
-        var target = FolderList.SelectedItem as FolderItem ?? _folderItems.FirstOrDefault(i => i.IsCurrent) ?? _folderItems[0];
+        var selected = FolderList.SelectedItem as FolderItem;
+        var target = (selected != null && _folderItems.Contains(selected) ? selected : null) ?? _folderItems.FirstOrDefault(i => i.IsCurrent) ?? _folderItems[0];
         FocusFolderItem(target);
     }
 
@@ -179,7 +207,7 @@ public partial class MainWindow
         var folder = Path.GetDirectoryName(Path.GetFullPath(path));
         if (folder == null)
             return;
-        var same = _folderPath != null && DataStore.SamePath(folder, _folderPath);
+        var same = _folderPath != null && SameFolder(folder, _folderPath);
         if (!FolderReveal.IsOpen)
         {
             _folderFollowPending = !same;
@@ -197,7 +225,7 @@ public partial class MainWindow
         var current = _currentPath != null ? Path.GetFullPath(_currentPath) : null;
         var b = _compare?.Path is { } other ? Path.GetFullPath(other) : null;
         FolderItem? shown = null;
-        foreach (var item in _folderItems)
+        foreach (var item in _folderAll)
         {
             var isCurrent = !item.IsFolder && current != null && string.Equals(item.Path, current, StringComparison.OrdinalIgnoreCase);
             item.IsCurrent = isCurrent;
@@ -206,13 +234,26 @@ public partial class MainWindow
             if (isCurrent)
             {
                 shown = item;
+                // La miniatura elegida a mano del abierto, aunque la carpeta se leyera con otra ruta en la biblioteca
+                // (renombrado o movido: la biblioteca lo sabe al abrirlo).
+                if (_bookmarks?.Fingerprint is { } fingerprint && _current is { } entry
+                    && _store.Library.Videos.TryGetValue(fingerprint, out var known) && ReferenceEquals(known, entry))
+                {
+                    item.Fingerprint = fingerprint;
+                    var manual = entry.ThumbTime is { } time ? FolderThumbnails.ManualKeyOf(fingerprint, time) : null;
+                    if (item.ManualKey != manual)
+                    {
+                        item.SetManual(manual, entry.ThumbTime);
+                        QueueFolderWanted();
+                    }
+                }
                 if (_current != null)
                     item.Progress = _duration > 0 ? Math.Clamp(_position / _duration, 0, 1) : item.Progress;
                 if (_bookmarks != null)
                     item.Bookmarks = _bookmarks.Items.Count;
             }
         }
-        if (scroll && shown != null)
+        if (scroll && shown != null && _folderItems.Contains(shown))
             FolderList.ScrollIntoView(shown);
     }
 
@@ -221,7 +262,7 @@ public partial class MainWindow
     {
         if (!FolderReveal.IsOpen)
             return;
-        foreach (var item in _folderItems)
+        foreach (var item in _folderAll)
             if (item.IsCurrent)
             {
                 if (_bookmarks != null)
@@ -233,21 +274,30 @@ public partial class MainWindow
 
     // ---- Leer una carpeta ----
 
+    // Lo que la biblioteca sabe de un vídeo de la carpeta (sin abrirlo).
+    private readonly record struct FolderKnown(int Bookmarks, double Progress, double Duration, string Fingerprint, double? ThumbTime);
+
     /// <summary>
     /// Va a una carpeta (si ya no está, a la primera de arriba que exista, con aviso) y la lee en segundo plano. Con
     /// "reveal", ese archivo o carpeta queda a la vista; con "keepScroll" (la misma carpeta, releída), donde se estaba.
+    /// <see cref="FolderListing.DrivesPath"/> enseña las unidades.
     /// </summary>
     private async void NavigateFolder(string folder, string? reveal = null, bool keepScroll = false)
     {
         var generation = ++_folderGeneration;
         var sort = _store.Settings.FolderSort;
         var descending = _store.Settings.FolderSortDescending;
-        // Lo que ya se sabe de cada vídeo (biblioteca: huella, hasta dónde se vio y duración): copia para leerla fuera.
-        var known = _store.Library.Videos.Select(v => (Key: v.Key, v.Value.Path, v.Value.LastPosition, v.Value.Duration)).ToList();
+        // Lo que ya se sabe de cada vídeo (biblioteca: huella, hasta dónde se vio, duración y miniatura elegida): copia para leerla fuera.
+        var known = _store.Library.Videos.Select(v => (Key: v.Key, v.Value.Path, v.Value.LastPosition, v.Value.Duration, v.Value.ThumbTime)).ToList();
         var collection = BookmarkCollections.PathOf(_store, _store.Settings.BookmarkCollection);
         var currentKey = _bookmarks?.Fingerprint;
+        var drives = folder == FolderListing.DrivesPath;
         var result = await Task.Run(() =>
         {
+            var counts = new Dictionary<FolderItem, FolderKnown>();
+            // Las unidades: una de red desconectada puede tardar en contestar.
+            if (drives)
+                return (Items: (List<FolderItem>?)FolderListing.Drives(TimeSpan.FromSeconds(1.5)), Shown: folder, Gone: (string?)null, Counts: counts);
             string? gone = null;
             var shown = folder;
             while (!Directory.Exists(shown))
@@ -269,12 +319,11 @@ public partial class MainWindow
             {
                 items = null;
             }
-            // Bookmarks y hasta dónde se vio: de la biblioteca, sin abrir los vídeos.
-            var byPath = new Dictionary<string, (string Key, double Position, double Duration)>(StringComparer.OrdinalIgnoreCase);
+            // Bookmarks, hasta dónde se vio y la miniatura elegida: de la biblioteca, sin abrir los vídeos.
+            var byPath = new Dictionary<string, (string Key, double Position, double Duration, double? ThumbTime)>(StringComparer.OrdinalIgnoreCase);
             foreach (var k in known)
                 if (k.Path.Length > 0)
-                    byPath[k.Path] = (k.Key, k.LastPosition, k.Duration);
-            var counts = new Dictionary<FolderItem, (int Bookmarks, double Progress, double Duration)>();
+                    byPath[k.Path] = (k.Key, k.LastPosition, k.Duration, k.ThumbTime);
             foreach (var item in items ?? [])
             {
                 if (item.IsFolder || !byPath.TryGetValue(item.Path, out var entry))
@@ -283,7 +332,7 @@ public partial class MainWindow
                 if (entry.Key != currentKey && DataStore.LoadFile<BookmarkFile>(Path.Combine(collection, entry.Key + ".json")) is { } file)
                     count = file.Bookmarks.Count;
                 var progress = entry.Duration > 0 && entry.Position > 0 ? Math.Clamp(entry.Position / entry.Duration, 0, 1) : 0;
-                counts[item] = (count, progress, entry.Duration);
+                counts[item] = new FolderKnown(count, progress, entry.Duration, entry.Key, entry.ThumbTime);
             }
             return (Items: items, Shown: shown, Gone: gone, Counts: counts);
         });
@@ -293,13 +342,13 @@ public partial class MainWindow
             ShowToast(S.FolderGone(Path.GetFileName(Path.TrimEndingDirectorySeparator(result.Gone)) is { Length: > 0 } name ? name : result.Gone));
         else if (result.Items == null)
             ShowToast(S.FolderUnavailable);
-        var sameFolder = _folderPath != null && DataStore.SamePath(result.Shown, _folderPath);
+        var sameFolder = _folderPath != null && SameFolder(result.Shown, _folderPath);
         _folderPath = result.Shown;
-        if (_store.Settings.FolderLast != result.Shown)
-        {
-            _store.Settings.FolderLast = result.Shown;
-            _store.SaveSettings();
-        }
+        if (!drives)
+            RememberFolder(result.Shown);
+        // Otra carpeta: el buscador se vacía.
+        if (!sameFolder)
+            ClearFolderFilter();
         var items = result.Items ?? [];
         foreach (var (item, data) in result.Counts)
         {
@@ -307,17 +356,40 @@ public partial class MainWindow
             item.Progress = data.Progress;
             if (data.Duration > 0)
                 item.KnownDuration = data.Duration;
+            item.Fingerprint = data.Fingerprint;
+            if (data.ThumbTime is { } time)
+                item.SetManual(FolderThumbnails.ManualKeyOf(data.Fingerprint, time), time);
         }
+        _folderUnavailable = result.Items == null;
         ApplyFolderItems(items, keepScroll && sameFolder, reveal);
         BuildFolderPath();
-        FolderUpButton.IsEnabled = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_folderPath)) != null
-            && !Path.GetPathRoot(_folderPath)!.Equals(_folderPath, StringComparison.OrdinalIgnoreCase);
-        FolderEmpty.Text = result.Items == null ? S.FolderUnavailable : S.FolderEmpty;
-        FolderEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (FolderReveal.IsOpen)
+        // Desde la raíz de una unidad se sube a las unidades.
+        FolderUpButton.IsEnabled = !FolderShowsDrives;
+        if (FolderReveal.IsOpen && !FolderShowsDrives)
             WatchFolder(_folderPath);
-        if (_folderFocusPending && items.Count > 0)
+        else
+            StopWatchingFolder();
+        if (_folderFocusPending && _folderItems.Count > 0)
             FocusFolderList();
+    }
+
+    // La última carpeta vista (para abrir la app sin vídeo) y la lista de recientes del desplegable de la ruta.
+    private void RememberFolder(string folder)
+    {
+        var s = _store.Settings;
+        var changed = s.FolderLast != folder;
+        s.FolderLast = folder;
+        if (s.FolderRecent.Count == 0 || !DataStore.SamePath(s.FolderRecent[0], folder))
+        {
+            s.FolderRecent.RemoveAll(f => DataStore.SamePath(f, folder));
+            s.FolderRecent.Insert(0, folder);
+            // Una más: la de ahora no sale en el desplegable.
+            if (s.FolderRecent.Count > MaxRecentFolders + 1)
+                s.FolderRecent.RemoveRange(MaxRecentFolders + 1, s.FolderRecent.Count - MaxRecentFolders - 1);
+            changed = true;
+        }
+        if (changed)
+            _store.SaveSettings();
     }
 
     /// <summary>
@@ -327,7 +399,7 @@ public partial class MainWindow
     private void ApplyFolderItems(List<FolderItem> items, bool keepScroll, string? reveal)
     {
         var old = new Dictionary<string, FolderItem>(StringComparer.Ordinal);
-        foreach (var item in _folderItems)
+        foreach (var item in _folderAll)
             if (item.Key != null)
                 old.TryAdd(item.Key, item);
         for (var i = 0; i < items.Count; i++)
@@ -337,24 +409,28 @@ public partial class MainWindow
                 same.Bookmarks = items[i].Bookmarks;
                 if (!same.IsCurrent)
                     same.Progress = items[i].Progress;
+                same.Fingerprint = items[i].Fingerprint ?? same.Fingerprint;
+                same.SetManual(items[i].ManualKey, items[i].ManualTime);
                 items[i] = same;
             }
         foreach (var item in items)
-            if (item.Key != null && item.Info == null && _folderThumbs.InfoOf(item.Key) is { } info)
+            if (item.ThumbKey is { } key && item.Info == null && _folderThumbs.InfoOf(key) is { } info)
             {
                 item.Info = info;
-                _folderThumbs.Seen(item.Key);
+                _folderThumbs.Seen(key);
             }
-        var unchanged = keepScroll && items.Count == _folderItems.Count && items.Select((it, i) => ReferenceEquals(it, _folderItems[i])
-            || it.IsFolder && _folderItems[i].IsFolder && it.Path == _folderItems[i].Path).All(x => x);
+        var unchanged = keepScroll && items.Count == _folderAll.Count && items.Select((it, i) => ReferenceEquals(it, _folderAll[i])
+            || it.IsFolder && _folderAll[i].IsFolder && it.Path == _folderAll[i].Path).All(x => x);
         if (!unchanged)
         {
             _folderListings++;
+            EndFolderPeek();
             var scroller = FindScrollViewer(FolderList);
             var offset = scroller?.HorizontalOffset ?? 0;
             var focused = FolderList.IsKeyboardFocusWithin;
             var selected = (FolderList.SelectedItem as FolderItem)?.Path;
-            _folderItems = new ObservableCollection<FolderItem>(items);
+            _folderAll = items;
+            _folderItems = new ObservableCollection<FolderItem>(items.Where(FolderMatches));
             FolderList.ItemsSource = _folderItems;
             MarkFolderCurrent();
             FolderList.UpdateLayout();
@@ -363,7 +439,9 @@ public partial class MainWindow
                 scroller?.ScrollToHorizontalOffset(offset);
             else
                 scroller?.ScrollToHorizontalOffset(0);
-            var target = reveal != null ? _folderItems.FirstOrDefault(i => string.Equals(i.Path, Path.GetFullPath(reveal), StringComparison.OrdinalIgnoreCase)) : null;
+            var revealed = reveal != null && reveal != FolderListing.DrivesPath ? Path.GetFullPath(reveal) : null;
+            var target = revealed != null ? _folderItems.FirstOrDefault(i => string.Equals(Path.TrimEndingDirectorySeparator(i.Path),
+                Path.TrimEndingDirectorySeparator(revealed), StringComparison.OrdinalIgnoreCase)) : null;
             if (target != null)
                 FolderList.ScrollIntoView(target);
             if (selected != null && _folderItems.FirstOrDefault(i => i.Path == selected) is { } again)
@@ -382,7 +460,15 @@ public partial class MainWindow
         {
             MarkFolderCurrent();
         }
+        UpdateFolderEmpty();
         QueueFolderWanted();
+    }
+
+    // «No hay vídeos», «No se puede abrir» o, buscando, «Nada coincide».
+    private void UpdateFolderEmpty()
+    {
+        FolderEmpty.Text = _folderUnavailable ? S.FolderUnavailable : _folderFilter.Length > 0 && _folderAll.Count > 0 ? S.FolderNoMatches : S.FolderEmpty;
+        FolderEmpty.Visibility = _folderItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RefreshFolder()
@@ -393,11 +479,12 @@ public partial class MainWindow
 
     private void FolderUp()
     {
-        if (_folderPath == null || Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_folderPath)) is not { } parent
-            || string.Equals(Path.GetPathRoot(_folderPath), _folderPath, StringComparison.OrdinalIgnoreCase))
+        if (_folderPath == null || FolderShowsDrives)
             return;
-        // Como el Explorador: la carpeta de la que se viene queda a la vista.
-        NavigateFolder(parent, reveal: _folderPath);
+        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(_folderPath));
+        var root = parent == null || string.Equals(Path.GetPathRoot(_folderPath), _folderPath, StringComparison.OrdinalIgnoreCase);
+        // Como el Explorador: la carpeta de la que se viene queda a la vista. Desde la raíz, las unidades.
+        NavigateFolder(root ? FolderListing.DrivesPath : parent!, reveal: _folderPath);
     }
 
     private void OnFolderUpClick(object sender, RoutedEventArgs e) => FolderUp();
@@ -405,7 +492,7 @@ public partial class MainWindow
     private void OnFolderBrowseClick(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = S.FolderBrowseTitle };
-        if (_folderPath != null && Directory.Exists(_folderPath))
+        if (_folderPath != null && !FolderShowsDrives && Directory.Exists(_folderPath))
             dialog.InitialDirectory = _folderPath;
         if (dialog.ShowDialog(this) == true)
             NavigateFolder(dialog.FolderName);
@@ -494,18 +581,18 @@ public partial class MainWindow
             if (first - k >= 0)
                 order.Add(first - k);
         }
-        var wanted = new List<(string Key, string Path)>();
+        var wanted = new List<FolderThumbJob>();
         foreach (var i in order)
         {
             var item = _folderItems[i];
-            if (item.Key is not { } key || item.Thumb != null)
+            if (item.ThumbKey is not { } key || item.Thumb != null)
                 continue;
             if (item.Info is { Failed: true })
                 continue;
             if (item.Info != null || _folderThumbs.InfoOf(key) is { } known && (item.Info = known) != null)
                 LoadFolderThumb(item);
             else
-                wanted.Add((key, item.Path));
+                wanted.Add(new FolderThumbJob(key, item.Path, item.ManualTime));
         }
         _folderThumbs.SetWanted(wanted);
         // Lejos (más de tres pantallas): fuera de memoria.
@@ -518,11 +605,14 @@ public partial class MainWindow
 
     private async void LoadFolderThumb(FolderItem item)
     {
-        if (item.Key is not { } key || !_folderLoading.Add(key))
+        if (item.ThumbKey is not { } key || !_folderLoading.Add(key))
             return;
         _folderThumbs.Seen(key);
         var image = await _folderThumbs.LoadAsync(key);
         _folderLoading.Remove(key);
+        // Mientras tanto se pudo elegir otra miniatura (o volver a la automática).
+        if (item.ThumbKey != key)
+            return;
         if (image != null)
             item.Thumb = image;
         else
@@ -535,12 +625,220 @@ public partial class MainWindow
 
     private void OnFolderThumbReady(string key, FolderThumbInfo info, ImageSource? image)
     {
-        foreach (var item in _folderItems)
-            if (item.Key == key)
+        foreach (var item in _folderAll)
+            if (item.ThumbKey == key)
             {
                 item.Info = info;
                 item.Thumb = image;
             }
+    }
+
+    // ---- Vistazo: el frame de cada punto al mover el ratón por una miniatura ----
+
+    /// <summary>
+    /// El ratón se mueve sobre la miniatura de un vídeo: se ve el frame de esa posición (uno de 10, del 5 % al 95 %), con
+    /// una marca azul abajo. La primera vez se hacen (por delante de las miniaturas que falten) y van saliendo; mientras
+    /// falta uno, el más cercano ya hecho.
+    /// </summary>
+    private void UpdateFolderPeek(MouseEventArgs e)
+    {
+        var item = e.LeftButton == MouseButtonState.Pressed ? null : FolderItemAt(e.OriginalSource);
+        var thumb = item is { IsFolder: false, Key: not null } && item.Info is not { Failed: true } ? ThumbBorderOf(e.OriginalSource) : null;
+        if (item == null || thumb is not { ActualWidth: > 0 })
+        {
+            EndFolderPeek();
+            return;
+        }
+        PeekFolderItem(item, Math.Clamp((int)(e.GetPosition(thumb).X / thumb.ActualWidth * FolderThumbnails.PeekFrames), 0, FolderThumbnails.PeekFrames - 1));
+    }
+
+    /// <summary>El vistazo de una tarjeta en el frame "index" (0–9): lo que hace mover el ratón por su miniatura.</summary>
+    private void PeekFolderItem(FolderItem item, int index)
+    {
+        if (!ReferenceEquals(_peekItem, item))
+        {
+            EndFolderPeek();
+            _peekItem = item;
+            StartFolderPeek(item, index);
+        }
+        item.PeekIndex = index;
+        _folderThumbs.PeekFocus(index);
+        ShowFolderPeekFrame(item);
+    }
+
+    // El recuadro de la miniatura de la tarjeta (Tag "thumb" en la plantilla) bajo el ratón; null si está en el nombre.
+    private static Border? ThumbBorderOf(object source)
+    {
+        for (var element = source as DependencyObject; element is not null and not ListBoxItem;
+             element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+            if (element is Border { Tag: "thumb" } border)
+                return border;
+        return null;
+    }
+
+    private void StartFolderPeek(FolderItem item, int index)
+    {
+        var key = item.Key!;
+        _peekOrder.Remove(key);
+        _peekOrder.Add(key);
+        if (_peekFrames.ContainsKey(key))
+            return;
+        _peekFrames[key] = new ImageSource?[FolderThumbnails.PeekFrames];
+        // Los de los últimos 16 vídeos (unos 2 MB cada uno).
+        while (_peekOrder.Count > 16)
+        {
+            _peekFrames.Remove(_peekOrder[0]);
+            _peekOrder.RemoveAt(0);
+        }
+        if (_folderThumbs.HasPeek(key))
+            LoadFolderPeek(item, key);
+        else
+            _folderThumbs.RequestPeek(key, item.Path, index);
+    }
+
+    private async void LoadFolderPeek(FolderItem item, string key)
+    {
+        var frames = await _folderThumbs.LoadPeekAsync(key);
+        if (!_peekFrames.TryGetValue(key, out var kept))
+            return;
+        if (frames == null)
+        {
+            // Borrado del disco: se vuelve a hacer si el ratón sigue ahí.
+            if (ReferenceEquals(_peekItem, item))
+                _folderThumbs.RequestPeek(key, item.Path, Math.Max(0, item.PeekIndex));
+            return;
+        }
+        frames.CopyTo(kept, 0);
+        _folderThumbs.Seen(key);
+        if (ReferenceEquals(_peekItem, item))
+            ShowFolderPeekFrame(item);
+    }
+
+    private void OnFolderPeekFrame(string key, int index, ImageSource image)
+    {
+        if (!_peekFrames.TryGetValue(key, out var frames))
+            return;
+        frames[index] = image;
+        if (_peekItem?.Key == key)
+            ShowFolderPeekFrame(_peekItem);
+    }
+
+    private void ShowFolderPeekFrame(FolderItem item)
+    {
+        if (item.Key is not { } key || !_peekFrames.TryGetValue(key, out var frames) || item.PeekIndex < 0)
+            return;
+        ImageSource? nearest = null;
+        for (var d = 0; d < frames.Length && nearest == null; d++)
+            nearest = (item.PeekIndex - d >= 0 ? frames[item.PeekIndex - d] : null) ?? (item.PeekIndex + d < frames.Length ? frames[item.PeekIndex + d] : null);
+        item.PeekImage = nearest;
+    }
+
+    private void EndFolderPeek()
+    {
+        if (_peekItem == null)
+            return;
+        _peekItem.PeekImage = null;
+        _peekItem.PeekIndex = -1;
+        _peekItem = null;
+    }
+
+    // ---- Miniatura elegida a mano ----
+
+    /// <summary>
+    /// "Usar este frame como miniatura del vídeo" en el menú de la imagen y, con una elegida, "Volver a la miniatura
+    /// automática".
+    /// </summary>
+    private void AddVideoThumbnailItems(ItemsControl menu)
+    {
+        if (_current == null || _bookmarks?.Fingerprint is not { } fingerprint || _currentPath == null)
+            return;
+        var use = WithIcon(new MenuItem { Header = S.UseFrameAsVideoThumbnail }, "ThumbnailMenuIcon");
+        use.Click += async (_, _) => await UseFrameAsVideoThumbnail();
+        menu.Items.Add(use);
+        if (_current.ThumbTime != null)
+        {
+            var reset = WithIcon(new MenuItem { Header = S.ResetVideoThumbnail }, "ThumbnailMenuIcon");
+            reset.Click += (_, _) => ResetVideoThumbnail(fingerprint);
+            menu.Items.Add(reset);
+        }
+    }
+
+    /// <summary>
+    /// El frame que se ve, como miniatura del vídeo en el explorador: de la caché de la GPU si está (al momento, con el
+    /// color de la pantalla) o decodificado. Se recuerda por huella (sigue aunque se mueva o renombre el vídeo) y manda
+    /// sobre la automática; la tira se pone al día al momento.
+    /// </summary>
+    private async Task<bool> UseFrameAsVideoThumbnail()
+    {
+        if (_current is not { } entry || _bookmarks?.Fingerprint is not { } fingerprint || _currentPath is not { } path)
+            return false;
+        var time = Zoom.Grid.Snap(_nav.CurrentTime);
+        var image = _engine?.Thumbnail(time, FolderThumbnails.Width);
+        image ??= await Task.Run(() =>
+        {
+            try
+            {
+                using var decoder = new Thumbnailer(path, threads: 2);
+                return decoder.Grab(time, FolderThumbnails.Width, CancellationToken.None);
+            }
+            catch (Exception e) when (e is FFmpegException or IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        });
+        if (image is not { } frame || !ReferenceEquals(_current, entry))
+            return false;
+        var key = FolderThumbnails.ManualKeyOf(fingerprint, time);
+        // Duración, resolución y fps: los de la automática si ya se sabían.
+        var auto = AutoThumbInfo(path);
+        var info = new FolderThumbInfo
+        {
+            Duration = auto?.Duration ?? _duration, Width = auto?.Width ?? 0, Height = auto?.Height ?? 0, Fps = auto?.Fps ?? Fps, Seen = DateTime.UtcNow,
+        };
+        if (_folderThumbs.Put(key, info, frame.Pixels, frame.Width, frame.Height) is not { } bitmap)
+            return false;
+        if (entry.ThumbTime is { } before && FolderThumbnails.ManualKeyOf(fingerprint, before) is var old && old != key)
+            _folderThumbs.Forget(old);
+        entry.ThumbTime = time;
+        _store.SaveLibrary();
+        foreach (var item in _folderAll)
+            if (!item.IsFolder && DataStore.SamePath(item.Path, path))
+            {
+                item.Fingerprint = fingerprint;
+                item.SetManual(key, time);
+                item.Info = info;
+                item.Thumb = bitmap;
+            }
+        ShowToast(S.VideoThumbnailSet);
+        return true;
+    }
+
+    // Lo que se supo del vídeo al hacer su miniatura automática (null si aún no tiene).
+    private FolderThumbInfo? AutoThumbInfo(string path)
+    {
+        try
+        {
+            var file = new FileInfo(path);
+            return _folderThumbs.InfoOf(FolderThumbnails.KeyOf(file.FullName, file.Length, file.LastWriteTimeUtc)) is { Failed: false } info ? info : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Vuelve a la miniatura automática del vídeo con esa huella (se borra la elegida).</summary>
+    private void ResetVideoThumbnail(string fingerprint)
+    {
+        if (!_store.Library.Videos.TryGetValue(fingerprint, out var entry) || entry.ThumbTime is not { } time)
+            return;
+        _folderThumbs.Forget(FolderThumbnails.ManualKeyOf(fingerprint, time));
+        entry.ThumbTime = null;
+        _store.SaveLibrary();
+        foreach (var item in _folderAll)
+            if (item.Fingerprint == fingerprint)
+                item.SetManual(null, null);
+        QueueFolderWanted();
     }
 
     // ---- Tamaño de las miniaturas ----
@@ -587,6 +885,7 @@ public partial class MainWindow
     private void OnFolderWheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
+        EndFolderPeek();
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
             var height = _store.Settings.FolderThumbHeight * Math.Pow(2, e.Delta / 120.0 / 4);
@@ -602,13 +901,22 @@ public partial class MainWindow
         }
     }
 
-    // ---- La ruta y el orden ----
+    // ---- La ruta, las unidades y las recientes, y el orden ----
 
     private void BuildFolderPath()
     {
         FolderPathPanel.Children.Clear();
         if (_folderPath == null)
             return;
+        if (FolderShowsDrives)
+        {
+            FolderPathPanel.Children.Add(new TextBlock
+            {
+                Text = S.FolderDrives, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Fg"),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 5, 0),
+            });
+            return;
+        }
         var parts = new List<DirectoryInfo>();
         for (var dir = new DirectoryInfo(_folderPath); dir != null; dir = dir.Parent)
             parts.Insert(0, dir);
@@ -660,6 +968,61 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Para el desplegable de la ruta: las unidades (nombre y letra) y las carpetas recientes que siguen existiendo, la
+    /// última arriba y sin la de ahora; las que ya no existen se quitan de la lista. Todo fuera del hilo de la interfaz y
+    /// con tiempo límite (una unidad de red desconectada puede tardar en contestar).
+    /// </summary>
+    private async Task<(List<FolderItem> Drives, List<string> Recent)> FolderPlacesAsync()
+    {
+        var recent = _store.Settings.FolderRecent.ToList();
+        var (drives, exists) = await Task.Run(() =>
+        {
+            var found = FolderListing.Drives(TimeSpan.FromSeconds(1));
+            var checks = recent.Select(folder => Task.Run(() => Directory.Exists(folder))).ToArray();
+            Task.WaitAll(checks, TimeSpan.FromSeconds(1));
+            // Las que no contestan a tiempo (de red) se quedan, por si vuelven.
+            return (found, checks.Select(c => !c.IsCompleted || c.Result).ToArray());
+        });
+        var gone = recent.Where((_, i) => !exists[i]).ToList();
+        if (gone.Count > 0)
+        {
+            _store.Settings.FolderRecent.RemoveAll(gone.Contains);
+            _store.SaveSettings();
+        }
+        var current = _folderPath;
+        var shown = recent.Where((folder, i) => exists[i] && (current == null || !SameFolder(folder, current))).Take(MaxRecentFolders).ToList();
+        return (drives, shown);
+    }
+
+    private async void OnFolderPlacesClick(object sender, RoutedEventArgs e)
+    {
+        var (drives, recent) = await FolderPlacesAsync();
+        var menu = new ContextMenu { PlacementTarget = FolderPlacesButton, Placement = PlacementMode.Bottom };
+        foreach (var drive in drives)
+        {
+            // «_» doble: si no, el menú lo toma por la tecla de acceso (SSD_Extra saldría «SSDExtra»).
+            var item = new MenuItem { Header = drive.Name.Replace("_", "__") };
+            MenuIcon.SetGlyph(item, new TextBlock { Text = drive.Glyph, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 13, Foreground = (Brush)FindResource("Fg") });
+            var path = drive.Path;
+            item.Click += (_, _) => NavigateFolder(path);
+            menu.Items.Add(item);
+        }
+        if (recent.Count > 0)
+        {
+            if (menu.Items.Count > 0)
+                menu.Items.Add(new Separator());
+            menu.Items.Add(new MenuItem { Header = S.FolderRecent, IsEnabled = false });
+            foreach (var folder in recent)
+            {
+                var item = WithIcon(new MenuItem { Header = folder.Replace("_", "__") }, "FolderMenuIcon");
+                item.Click += (_, _) => NavigateFolder(folder);
+                menu.Items.Add(item);
+            }
+        }
+        menu.IsOpen = true;
+    }
+
     private void UpdateFolderSortText()
     {
         var s = _store.Settings;
@@ -702,6 +1065,68 @@ public partial class MainWindow
             NavigateFolder(_folderPath, reveal: (FolderList.SelectedItem as FolderItem)?.Path ?? _currentPath);
     }
 
+    // ---- Buscador de la carpeta ----
+
+    private bool FolderMatches(FolderItem item) => _folderFilter.Length == 0 || Fold(item.Name).Contains(_folderFilter, StringComparison.Ordinal);
+
+    private void OnFolderSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        var filter = Fold(FolderSearch.Text.Trim());
+        if (filter == _folderFilter)
+            return;
+        _folderFilter = filter;
+        // Al momento, sin volver a leer la carpeta.
+        EndFolderPeek();
+        _folderItems = new ObservableCollection<FolderItem>(_folderAll.Where(FolderMatches));
+        FolderList.ItemsSource = _folderItems;
+        FindScrollViewer(FolderList)?.ScrollToHorizontalOffset(0);
+        UpdateFolderEmpty();
+        QueueFolderWanted();
+    }
+
+    // Al cambiar de carpeta (antes de poner sus tarjetas).
+    private void ClearFolderFilter()
+    {
+        _folderFilter = "";
+        FolderSearch.Text = "";
+    }
+
+    /// <summary>Ctrl + F con el teclado en la tira: al buscador.</summary>
+    private void FocusFolderSearch()
+    {
+        FolderSearch.Focus();
+        FolderSearch.SelectAll();
+    }
+
+    // ↓ (o → al final del texto) baja a las tarjetas, Intro abre la primera, Esc vacía el cuadro y, vacío, vuelve al vídeo.
+    private void OnFolderSearchKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Down:
+            case Key.Right when FolderSearch.CaretIndex == FolderSearch.Text.Length && FolderSearch.SelectionLength == 0:
+                if (_folderItems.Count == 0)
+                    return;
+                FocusFolderItem(_folderItems[0]);
+                break;
+            case Key.Enter:
+                if (_folderItems.Count == 0)
+                    return;
+                // Una carpeta: se entra y el teclado sigue en la tira; un vídeo, se abre y el teclado vuelve a él.
+                ActivateFolderItem(_folderItems[0], keepKeyboard: _folderItems[0].IsFolder);
+                break;
+            case Key.Escape:
+                if (FolderSearch.Text.Length > 0)
+                    FolderSearch.Text = "";
+                else
+                    ReturnFocusToVideo();
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
     // ---- Ratón y teclado en las tarjetas ----
 
     private FolderItem? FolderItemAt(object source) =>
@@ -722,6 +1147,7 @@ public partial class MainWindow
 
     private void OnFolderMouseMove(object sender, MouseEventArgs e)
     {
+        UpdateFolderPeek(e);
         if (_folderPress is not { IsFolder: false } item || e.LeftButton != MouseButtonState.Pressed)
             return;
         var at = e.GetPosition(FolderList);
@@ -814,7 +1240,10 @@ public partial class MainWindow
         ShowFolderItemMenu(item);
     }
 
-    /// <summary>Clic derecho en una tarjeta: comparar, copiar el archivo y mostrarlo en el Explorador (carpetas: abrir y mostrar).</summary>
+    /// <summary>
+    /// Clic derecho en una tarjeta: comparar, copiar el archivo, mostrarlo en el Explorador y, con una miniatura elegida
+    /// a mano, volver a la automática (carpetas y unidades: abrir y mostrar).
+    /// </summary>
     private void ShowFolderItemMenu(FolderItem item)
     {
         var menu = MenuAtCursor();
@@ -845,6 +1274,12 @@ public partial class MainWindow
             var reveal = WithIcon(new MenuItem { Header = S.ShowVideoInExplorer }, "FolderMenuIcon");
             reveal.Click += (_, _) => RevealInExplorer(item.Path);
             menu.Items.Add(reveal);
+            if (item.ManualKey != null && item.Fingerprint is { } fingerprint)
+            {
+                var reset = WithIcon(new MenuItem { Header = S.ResetVideoThumbnail }, "ThumbnailMenuIcon");
+                reset.Click += (_, _) => ResetVideoThumbnail(fingerprint);
+                menu.Items.Add(reset);
+            }
         }
         menu.IsOpen = true;
     }
@@ -853,7 +1288,7 @@ public partial class MainWindow
 
     /// <summary>
     /// El vídeo de la izquierda (-1) o de la derecha (1) del abierto en su carpeta, con el orden elegido (aunque la tira
-    /// esté cerrada o en otra carpeta). Al llegar al final no da la vuelta: lo avisa.
+    /// esté cerrada, en otra carpeta o filtrada por el buscador). Al llegar al final no da la vuelta: lo avisa.
     /// </summary>
     private async void OpenAdjacentVideo(int direction)
     {
@@ -861,8 +1296,8 @@ public partial class MainWindow
             return;
         var current = Path.GetFullPath(_currentPath);
         List<FolderItem> items;
-        if (FolderReveal.IsOpen && _folderPath != null && DataStore.SamePath(folder, _folderPath))
-            items = [.. _folderItems];
+        if (FolderReveal.IsOpen && _folderPath != null && SameFolder(folder, _folderPath))
+            items = [.. _folderAll];
         else
         {
             var (sort, descending) = (_store.Settings.FolderSort, _store.Settings.FolderSortDescending);

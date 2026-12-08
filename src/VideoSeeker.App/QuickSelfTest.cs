@@ -285,7 +285,7 @@ public partial class MainWindow
             speedWindow.Close();
             SpeedExportDialog = null;
 
-            // El explorador de carpetas (en la carpeta del vídeo), su menú de orden y el de una tarjeta.
+            // El explorador de carpetas (en la carpeta del vídeo), su menú de orden, el de unidades y recientes y el de una tarjeta.
             ShowFolderStrip(true);
             for (var i = 0; i < 50 && (_folderItems.Count == 0 || FolderReveal.Animating); i++)
                 await Task.Delay(100);
@@ -295,6 +295,8 @@ public partial class MainWindow
             Inspect("Explorador de carpetas", FolderStrip, trimmedIsFailure: false);
             OnFolderSortClick(FolderSortButton, new RoutedEventArgs());
             await InspectMenu("del orden de las carpetas", "menu-orden");
+            OnFolderPlacesClick(FolderPlacesButton, new RoutedEventArgs());
+            await InspectMenu("de unidades y carpetas recientes", "menu-lugares");
             if (_folderItems.FirstOrDefault(i => !i.IsFolder && !i.IsCurrent) is { } card)
             {
                 ShowFolderItemMenu(card);

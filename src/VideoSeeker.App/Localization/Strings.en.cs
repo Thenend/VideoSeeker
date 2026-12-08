@@ -562,4 +562,13 @@ public sealed class EnglishStrings : Strings
     public override string FolderGripTip => "Drag to resize the thumbnails (double-click: normal size). Also Ctrl + wheel";
     public override string FolderShowInExplorer => "Show in Explorer";
     public override string CompareWithThisFile => "Compare with this video";
+    public override string FolderSearchPlaceholder => "Search this folder";
+    public override string FolderNoMatches => "No names match";
+    public override string FolderPlacesTip => "Drives and recent folders";
+    public override string FolderDrives => "Drives";
+    public override string FolderRecent => "Recent folders";
+    public override string FolderLocalDisk => "Local Disk";
+    public override string UseFrameAsVideoThumbnail => "Use this frame as the video's thumbnail";
+    public override string ResetVideoThumbnail => "Reset to the automatic thumbnail";
+    public override string VideoThumbnailSet => "Video thumbnail changed";
 }

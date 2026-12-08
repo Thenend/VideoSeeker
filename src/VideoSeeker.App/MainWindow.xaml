@@ -175,8 +175,28 @@
                         <TextBlock x:Name="FolderSortText" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
+                <!-- Buscador de la carpeta (Ctrl + F con el teclado en la tira): filtra por nombre al escribir. -->
+                <Grid DockPanel.Dock="Right" Width="190" Margin="8,0,4,0" VerticalAlignment="Center">
+                    <TextBox x:Name="FolderSearch" Style="{StaticResource DarkTextBox}" FontSize="12.5" Padding="4,2" />
+                    <TextBlock Text="{l:Tr FolderSearchPlaceholder}" Foreground="{StaticResource FgMuted}" FontSize="12.5" Margin="9,3,4,0"
+                               IsHitTestVisible="False" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=FolderSearch}" Value="">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
                 <Button DockPanel.Dock="Left" x:Name="FolderUpButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
                         FontSize="13" Content="&#xE74A;" ToolTip="{l:Tr FolderUpTip}" ToolTipService.ShowOnDisabled="True" Click="OnFolderUpClick" />
+                <!-- Unidades y carpetas recientes. -->
+                <Button DockPanel.Dock="Left" x:Name="FolderPlacesButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
+                        FontSize="10" Content="&#xE70D;" Padding="6,3" ToolTip="{l:Tr FolderPlacesTip}" Click="OnFolderPlacesClick" />
                 <Border x:Name="FolderPathHost" ClipToBounds="True" Margin="4,0,8,0">
                     <StackPanel x:Name="FolderPathPanel" Orientation="Horizontal" VerticalAlignment="Center" />
                 </Border>
@@ -202,9 +222,10 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Width="{DynamicResource FolderThumbWidth}">
-                                <Border Height="{DynamicResource FolderThumbHeight}" Background="#0E0F12" CornerRadius="3" ClipToBounds="True">
+                                <!-- Tag "thumb": al mover el ratón por aquí, el vistazo (MainWindow.Folder.cs). -->
+                                <Border Tag="thumb" Height="{DynamicResource FolderThumbHeight}" Background="#0E0F12" CornerRadius="3" ClipToBounds="True">
                                     <Grid>
-                                        <Image Source="{Binding Thumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <Image Source="{Binding DisplayThumb}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <TextBlock Text="{Binding Glyph}" Visibility="{Binding GlyphVisibility}" FontFamily="{StaticResource Icons}"
                                                    FontSize="30" Foreground="{StaticResource FgMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         <!-- Comparando: la letra de cada uno, arriba a la izquierda. -->
@@ -231,6 +252,15 @@
                                                 <ColumnDefinition Width="{Binding RestWidth}" />
                                             </Grid.ColumnDefinitions>
                                             <Rectangle Fill="{StaticResource Accent}" />
+                                        </Grid>
+                                        <!-- Vistazo: cuál de los 10 frames se ve (tapa la de hasta dónde se vio). -->
+                                        <Grid Visibility="{Binding PeekVisibility}" Height="3" VerticalAlignment="Bottom" Background="#B0101215">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{Binding PeekBefore}" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="{Binding PeekAfter}" />
+                                            </Grid.ColumnDefinitions>
+                                            <Rectangle Grid.Column="1" Fill="{StaticResource Accent}" />
                                         </Grid>
                                     </Grid>
                                 </Border>

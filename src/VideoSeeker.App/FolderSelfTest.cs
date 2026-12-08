@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using VideoSeeker.App.Data;
@@ -12,8 +15,10 @@ namespace VideoSeeker.App;
 /// datos de prueba, con vídeos generados con ffmpeg y fechas puestas a mano, comprueba el orden (fecha, nombre), entrar
 /// y subir, que la miniatura de un vídeo que empieza en negro no sale negra, que la segunda vez salen de la caché al
 /// momento, que un clic abre y reproduce, Ctrl + Re Pág / Av Pág, que un archivo nuevo aparece solo y que la
-/// reproducción no pierde frames mientras se hacen miniaturas de vídeos 4K (y cuánto tarda cada una). Guarda
-/// selftest-carpeta-*.png, borra la carpeta temporal y cierra.
+/// reproducción no pierde frames mientras se hacen miniaturas de vídeos 4K (y cuánto tarda cada una). Fase 2: el
+/// buscador y sus teclas, la miniatura elegida a mano (también tras renombrar el vídeo) y la vuelta a la automática, las
+/// unidades y las carpetas recientes, y el vistazo de las tarjetas (orden, frames distintos, caché, tiempos en 1080p y
+/// 4K reproduciendo). Guarda selftest-carpeta-*.png, borra las carpetas temporales y cierra.
 /// </summary>
 public partial class MainWindow
 {
@@ -23,7 +28,14 @@ public partial class MainWindow
     {
         var lines = new List<string>();
         var failures = 0;
-        void Log(string text) => lines.Add($"{DateTime.Now:HH:mm:ss.fff} {text}");
+        // También al momento en selftest-carpeta-progreso.log: si se queda colgada, se ve dónde.
+        var progress = Path.Combine(_store.Folder, "selftest-carpeta-progreso.log");
+        File.Delete(progress);
+        void Log(string text)
+        {
+            lines.Add($"{DateTime.Now:HH:mm:ss.fff} {text}");
+            File.AppendAllText(progress, lines[^1] + Environment.NewLine);
+        }
         void Check(bool ok, string what)
         {
             Log((ok ? "OK    " : "FALLO ") + what);
@@ -48,6 +60,7 @@ public partial class MainWindow
         var mainVideo = Path.GetFullPath(_currentPath!);
         var s = _store.Settings;
         var saved = (s.FolderStripOpen, s.FolderSort, s.FolderSortDescending, s.FolderLast, s.FolderThumbHeight);
+        var savedRecent = s.FolderRecent.ToList();
         var root = Path.Combine(_store.Folder, "selftest-carpeta");
         var root4k = root + "-4k";
         try
@@ -95,6 +108,10 @@ public partial class MainWindow
                 if (!CreateHardLink(link, sample4k, 0))
                     File.Copy(sample4k, link);
             }
+            // Para el vistazo en 1080p: el vídeo principal con un nombre de esta vez.
+            var link1080 = Path.Combine(root4k, $"1080p {stamp}{Path.GetExtension(mainVideo)}");
+            if (!CreateHardLink(link1080, mainVideo, 0))
+                File.Copy(mainVideo, link1080);
             Log($"vídeos de prueba en {clock.ElapsedMilliseconds} ms (4K: {Path.GetFileName(sample4k)})");
 
             // ---- Abrir: la carpeta del vídeo abierto, con él recuadrado ----
@@ -182,6 +199,126 @@ public partial class MainWindow
             ShowFolderStrip(true);
             Check(await Until(() => _folderItems.Count == 5 && _folderWatcher != null, 3000), "al volver a abrirla, la misma carpeta, vigilada");
 
+            // ---- Buscador de la carpeta ----
+            void SearchKey(Key key) =>
+                FolderSearch.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(FolderSearch)!, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            FocusFolderList();
+            await Until(() => FolderList.IsKeyboardFocusWithin, 2000);
+            // Lo que hace Ctrl + F con el teclado en la tira (los modificadores salen del teclado de verdad).
+            FocusFolderSearch();
+            Check(FolderSearch.IsKeyboardFocused, "Ctrl + F con el teclado en la tira va a su buscador");
+            FolderSearch.Text = "CLIP";
+            Check(Names() == "clip 10.mp4 | clip 2.mp4 | clip 1.mp4", $"«CLIP» filtra al momento, sin mayúsculas: {Names()}");
+            FolderSearch.Text = "négro";
+            Check(Names() == "negro.mp4", $"sin tildes: {Names()}");
+            FolderSearch.Text = "su";
+            Check(Names() == "sub", $"también las carpetas: {Names()}");
+            FolderSearch.Text = "zzz";
+            Check(_folderItems.Count == 0 && FolderEmpty.Visibility == Visibility.Visible && FolderEmpty.Text == S.FolderNoMatches,
+                $"sin coincidencias: «{FolderEmpty.Text}»");
+            FolderSearch.Text = "clip";
+            SearchKey(Key.Down);
+            Check(FolderList.IsKeyboardFocusWithin && ReferenceEquals(FolderList.SelectedItem, _folderItems[0]), "↓ baja a las tarjetas");
+            FocusFolderSearch();
+            SearchKey(Key.Enter);
+            Check(await Until(() => Path.GetFileName(_currentPath) == "clip 10.mp4", 3000) && !FolderStrip.IsKeyboardFocusWithin,
+                $"Intro abre la primera ({Path.GetFileName(_currentPath)}) y el teclado vuelve al vídeo");
+            await Task.Delay(300);
+            FocusFolderSearch();
+            SearchKey(Key.Escape);
+            Check(FolderSearch.Text == "" && _folderItems.Count == 5 && FolderSearch.IsKeyboardFocused, "Esc vacía el cuadro");
+            SearchKey(Key.Escape);
+            Check(!FolderStrip.IsKeyboardFocusWithin, "Esc con el cuadro vacío devuelve el teclado al vídeo");
+            FolderSearch.Text = "negro";
+            Check(await Adjacent(1) == "clip 2.mp4", $"Ctrl + Av Pág no tiene en cuenta el filtro ({Path.GetFileName(_currentPath)})");
+            NavigateFolder(Path.Combine(root, "sub"));
+            Check(await Until(() => _folderPath!.EndsWith("sub", StringComparison.Ordinal) && _folderItems.Count == 1, 3000) && FolderSearch.Text == "",
+                "al cambiar de carpeta, el buscador se vacía");
+            NavigateFolder(root);
+            await Until(() => DataStore.SamePath(_folderPath!, root) && _folderItems.Count == 5, 3000);
+
+            // ---- Miniatura elegida a mano ----
+            var card2 = _folderItems.First(i => i.Name == "clip 2.mp4");
+            await Until(() => card2.Thumb != null, 5000);
+            var autoThumb = card2.Thumb;
+            _nav.Pause();
+            _nav.SeekTo(0.5);
+            await Task.Delay(1000);
+            List<string> VideoMenuHeaders() => BuildVideoMenu()!.Items.OfType<MenuItem>().Select(i => i.Header as string ?? "").ToList();
+            Check(VideoMenuHeaders().Contains(S.UseFrameAsVideoThumbnail) && !VideoMenuHeaders().Contains(S.ResetVideoThumbnail),
+                "menú de la imagen: «Usar este frame como miniatura del vídeo»");
+            Check(await UseFrameAsVideoThumbnail(), "usar el frame que se ve como miniatura");
+            var fingerprint = _bookmarks!.Fingerprint;
+            var manualKey = card2.ManualKey;
+            var chosen = card2.Thumb;
+            Check(manualKey != null && chosen != null && autoThumb != null && PixelDiff(chosen, autoThumb) > 2 && _current!.ThumbTime is { } thumbTime && Math.Abs(thumbTime - 0.5) < 0.1,
+                $"la tarjeta la enseña al momento y la biblioteca la guarda (ThumbTime {_current?.ThumbTime}; diferencia con la automática {(chosen != null && autoThumb != null ? PixelDiff(chosen, autoThumb) : -1):0.0})");
+            Check(VideoMenuHeaders().Contains(S.ResetVideoThumbnail), "con una elegida, «Volver a la miniatura automática» en el menú de la imagen");
+            ShowFolderItemMenu(card2);
+            await Task.Delay(400);
+            var cardMenu = OpenContextMenus().FirstOrDefault();
+            var cardHeaders = cardMenu?.Items.OfType<MenuItem>().Select(i => i.Header as string ?? "").ToList() ?? [];
+            if (cardMenu != null)
+                cardMenu.IsOpen = false;
+            Check(cardHeaders.Contains(S.ResetVideoThumbnail), $"y en el de la tarjeta ({string.Join(" | ", cardHeaders)})");
+            NavigateFolder(Path.Combine(root, "sub"));
+            await Until(() => _folderPath!.EndsWith("sub", StringComparison.Ordinal), 3000);
+            NavigateFolder(root);
+            Check(await Until(() => _folderItems.FirstOrDefault(i => i.Name == "clip 2.mp4") is { ManualKey: not null, Thumb: { } again } && PixelDiff(again, chosen!) < 3, 5000),
+                "al volver a la carpeta, la elegida (leída de disco)");
+            // Renombrado: al abrirlo, la biblioteca lo reconoce por su huella y la tarjeta enseña la elegida.
+            OpenByHand(Path.Combine(root, "clip 1.mp4"));
+            await Until(() => Path.GetFileName(_currentPath) == "clip 1.mp4" && _duration > 0, 5000);
+            await Task.Delay(500);
+            var renamed = Path.Combine(root, "clip 2b.mp4");
+            for (var i = 0; ; i++)
+                try
+                {
+                    File.Move(Path.Combine(root, "clip 2.mp4"), renamed);
+                    break;
+                }
+                catch (IOException) when (i < 30)
+                {
+                    await Task.Delay(100);
+                }
+            await Until(() => _folderItems.Any(i => i.Name == "clip 2b.mp4"), 5000);
+            OpenByHand(renamed);
+            await Until(() => Path.GetFileName(_currentPath) == "clip 2b.mp4" && _duration > 0, 5000);
+            Check(await Until(() => _folderItems.FirstOrDefault(i => i.Name == "clip 2b.mp4") is { ManualKey: not null, Thumb: { } kept } && PixelDiff(kept, chosen!) < 3, 5000),
+                "renombrado, sigue con la elegida");
+            ResetVideoThumbnail(fingerprint);
+            Check(await Until(() => _folderItems.FirstOrDefault(i => i.Name == "clip 2b.mp4") is { ManualKey: null, Thumb: { } auto } && PixelDiff(auto, autoThumb!) < 3, 8000)
+                    && _current?.ThumbTime == null && !File.Exists(_folderThumbs.JpegOf(manualKey!)),
+                "«Volver a la miniatura automática»: vuelve la de antes y la elegida se borra");
+
+            // ---- Unidades y carpetas recientes ----
+            NavigateFolder(Path.Combine(root, "sub"));
+            await Until(() => _folderPath!.EndsWith("sub", StringComparison.Ordinal), 3000);
+            NavigateFolder(root);
+            await Until(() => DataStore.SamePath(_folderPath!, root), 3000);
+            var missing = root + "-ya-no-esta";
+            s.FolderRecent.Insert(1, missing);
+            clock.Restart();
+            var places = await FolderPlacesAsync();
+            Log($"      desplegable de la ruta en {clock.ElapsedMilliseconds} ms: {string.Join(" | ", places.Drives.Select(d => d.Name))}");
+            Check(places.Recent.FirstOrDefault() is { } latest && DataStore.SamePath(latest, Path.Combine(root, "sub")) && !places.Recent.Any(r => DataStore.SamePath(r, root)),
+                $"recientes: la última arriba, sin la de ahora ({string.Join(" | ", places.Recent.Take(3))})");
+            Check(!s.FolderRecent.Contains(missing) && !places.Recent.Contains(missing), "una reciente que ya no existe se quita");
+            var drive = Path.GetPathRoot(root)!;
+            Check(places.Drives.Any(d => string.Equals(d.Path, drive, StringComparison.OrdinalIgnoreCase) && d.Name.Contains(drive.TrimEnd('\\'))),
+                $"las unidades, con nombre y letra ({drive})");
+            NavigateFolder(drive);
+            await Until(() => _folderPath != null && !FolderShowsDrives && DataStore.SamePath(_folderPath, drive), 5000);
+            FolderUp();
+            Check(await Until(() => FolderShowsDrives && _folderItems.Any(i => i.IsDrive && string.Equals(i.Path, drive, StringComparison.OrdinalIgnoreCase)), 5000)
+                    && !FolderUpButton.IsEnabled,
+                $"subir desde la raíz enseña las unidades: {Names()}");
+            SavePeekSnapshot(FolderStrip, "selftest-carpeta-unidades.png");
+            ActivateFolderItem(_folderItems.First(i => i.IsDrive && string.Equals(i.Path, drive, StringComparison.OrdinalIgnoreCase)), keepKeyboard: false);
+            Check(await Until(() => !FolderShowsDrives && _folderPath != null && DataStore.SamePath(_folderPath, drive), 5000), "y un clic entra en una");
+            NavigateFolder(root);
+            await Until(() => DataStore.SamePath(_folderPath!, root) && _folderItems.Count == 5, 3000);
+
             // ---- Un archivo nuevo aparece solo (y uno borrado desaparece) ----
             var listings = _folderListings;
             File.Copy(Path.Combine(root, "clip 1.mp4"), Path.Combine(root, "nuevo.mp4"));
@@ -227,6 +364,55 @@ public partial class MainWindow
                 $"reproduciendo mientras tanto: {lost} frames perdidos en {seconds:0.0} s (sin miniaturas, {baseline} en 6 s)");
             await Task.Delay(500);
             SavePeekSnapshot(FolderStrip, "selftest-carpeta-4k.png");
+
+            // ---- Vistazo de las tarjetas: 4K reproduciendo y 1080p ----
+            async Task PeekCard(FolderItem card, string label)
+            {
+                var key = card.Key!;
+                var order = new List<int>();
+                void Track(string k, int i, ImageSource _)
+                {
+                    if (k == key)
+                        order.Add(i);
+                }
+                _folderThumbs.PeekFrame += Track;
+                var before = _folderThumbs.PeekTimings.Count;
+                var peekClock = Stopwatch.StartNew();
+                PeekFolderItem(card, 6);
+                var first = await Until(() => card.PeekImage != null, 10000) ? peekClock.ElapsedMilliseconds : -1;
+                var whole = await Until(() => _folderThumbs.PeekTimings.Count > before, 30000);
+                _folderThumbs.PeekFrame -= Track;
+                var ms = whole ? _folderThumbs.PeekTimings[^1].Ms : -1;
+                Check(whole && _peekFrames.TryGetValue(key, out var all) && all.All(f => f != null), $"vistazo {label}: el primer frame en {first} ms, los 10 en {ms:0} ms");
+                Check(order.FirstOrDefault(-1) == 6, $"vistazo {label}: empieza por el del ratón ({string.Join(", ", order)})");
+                PeekFolderItem(card, 0);
+                var f0 = card.PeekImage;
+                PeekFolderItem(card, 9);
+                var f9 = card.PeekImage;
+                await Task.Delay(100);
+                SavePeekSnapshot(FolderStrip, $"selftest-carpeta-vistazo-{label}.png");
+                Check(card.PeekIndex == 9 && card.PeekVisibility == Visibility.Visible && f0 != null && f9 != null && PixelDiff(f0, f9) > 2,
+                    $"vistazo {label}: otro frame según la posición, con la marca ({(f0 != null && f9 != null ? PixelDiff(f0, f9) : -1):0.0})");
+                EndFolderPeek();
+                Check(card.PeekImage == null && ReferenceEquals(card.DisplayThumb, card.Thumb) && card.PeekVisibility == Visibility.Collapsed,
+                    $"vistazo {label}: al salir, la miniatura de siempre");
+                // Olvidado de memoria: se lee del disco.
+                _peekFrames.Remove(key);
+                _peekOrder.Remove(key);
+                peekClock.Restart();
+                PeekFolderItem(card, 3);
+                var cachedPeek = await Until(() => _peekFrames.TryGetValue(key, out var again) && again.All(f => f != null), 3000);
+                Check(cachedPeek && _folderThumbs.PeekTimings.Count == before + 1, $"vistazo {label}: la segunda vez, de la caché en {peekClock.ElapsedMilliseconds} ms");
+                EndFolderPeek();
+            }
+            dropped = _player.DroppedFrames;
+            clock.Restart();
+            await PeekCard(_folderItems.First(i => i.Name.StartsWith("4k 1", StringComparison.Ordinal)), "4K");
+            lost = _player.DroppedFrames - dropped;
+            seconds = clock.Elapsed.TotalSeconds;
+            Check(!_nav.Paused && lost <= Math.Max(2, baseline * seconds / 6 * 2),
+                $"reproduciendo mientras se hace el vistazo 4K: {lost} frames perdidos en {seconds:0.0} s");
+            await PeekCard(_folderItems.First(i => i.Name.StartsWith("1080p", StringComparison.Ordinal)), "1080p");
         }
         catch (Exception e)
         {
@@ -234,8 +420,24 @@ public partial class MainWindow
         }
         finally
         {
+            try
+            {
+                await CleanUp();
+            }
+            catch (Exception e)
+            {
+                Check(false, $"excepción al terminar: {e}");
+            }
+            Log(failures == 0 ? "TODO BIEN" : $"{failures} FALLOS");
+            File.WriteAllLines(Path.Combine(_store.Folder, "selftest.log"), lines);
+            Close();
+        }
+
+        async Task CleanUp()
+        {
             ShowFolderStrip(false);
             (s.FolderStripOpen, s.FolderSort, s.FolderSortDescending, s.FolderLast, s.FolderThumbHeight) = saved;
+            s.FolderRecent = savedRecent;
             _store.SaveSettings();
             if (_currentPath != null && !string.Equals(Path.GetFullPath(_currentPath), mainVideo, StringComparison.OrdinalIgnoreCase))
                 Open(mainVideo);
@@ -249,9 +451,6 @@ public partial class MainWindow
             {
                 Log($"      no se pudo borrar la carpeta de prueba: {e.Message}");
             }
-            Log(failures == 0 ? "TODO BIEN" : $"{failures} FALLOS");
-            File.WriteAllLines(Path.Combine(_store.Folder, "selftest.log"), lines);
-            Close();
         }
     }
 
@@ -262,6 +461,28 @@ public partial class MainWindow
         var pixels = new byte[width * height * 4];
         bgra.CopyPixels(pixels, width * 4, 0);
         return FolderThumbnails.FrameStats.Of(pixels, width, height);
+    }
+
+    // Diferencia media de luma entre dos imágenes del mismo tamaño (0–255; de otro tamaño, 255).
+    private static double PixelDiff(ImageSource a, ImageSource b)
+    {
+        static (byte[] Pixels, int Width, int Height) Bgra(BitmapSource source)
+        {
+            var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            var pixels = new byte[converted.PixelWidth * converted.PixelHeight * 4];
+            converted.CopyPixels(pixels, converted.PixelWidth * 4, 0);
+            return (pixels, converted.PixelWidth, converted.PixelHeight);
+        }
+        if (a is not BitmapSource x || b is not BitmapSource y)
+            return 255;
+        var (pa, wa, ha) = Bgra(x);
+        var (pb, wb, hb) = Bgra(y);
+        if (wa != wb || ha != hb)
+            return 255;
+        double sum = 0;
+        for (var i = 0; i < pa.Length; i += 4)
+            sum += Math.Abs(0.114 * (pa[i] - pb[i]) + 0.587 * (pa[i + 1] - pb[i + 1]) + 0.299 * (pa[i + 2] - pb[i + 2]));
+        return sum / (pa.Length / 4);
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

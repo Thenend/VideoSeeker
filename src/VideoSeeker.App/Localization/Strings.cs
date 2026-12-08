@@ -1013,4 +1013,22 @@ public abstract class Strings
     public abstract string FolderShowInExplorer { get; }
     /// <summary>Comparar con este vídeo</summary>
     public abstract string CompareWithThisFile { get; }
+    /// <summary>Buscar en la carpeta</summary>
+    public abstract string FolderSearchPlaceholder { get; }
+    /// <summary>Ningún nombre coincide</summary>
+    public abstract string FolderNoMatches { get; }
+    /// <summary>Unidades y carpetas recientes</summary>
+    public abstract string FolderPlacesTip { get; }
+    /// <summary>Unidades</summary>
+    public abstract string FolderDrives { get; }
+    /// <summary>Carpetas recientes</summary>
+    public abstract string FolderRecent { get; }
+    /// <summary>Disco local</summary>
+    public abstract string FolderLocalDisk { get; }
+    /// <summary>Usar este frame como miniatura del vídeo</summary>
+    public abstract string UseFrameAsVideoThumbnail { get; }
+    /// <summary>Volver a la miniatura automática</summary>
+    public abstract string ResetVideoThumbnail { get; }
+    /// <summary>Nueva miniatura del vídeo</summary>
+    public abstract string VideoThumbnailSet { get; }
 }

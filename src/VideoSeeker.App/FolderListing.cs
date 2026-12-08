@@ -11,7 +11,7 @@ namespace VideoSeeker.App;
 public sealed class FolderItem : INotifyPropertyChanged
 {
     // Iconos (Segoe Fluent Icons): carpeta, nube (solo en la nube) y película (no se puede leer).
-    private const string GlyphFolder = "", GlyphCloud = "", GlyphFilm = "";
+    private const string GlyphFolder = "", GlyphCloud = "", GlyphFilm = "", GlyphDrive = "", GlyphNetwork = "";
 
     public required string Path { get; init; }
     public required string Name { get; init; }
@@ -20,8 +20,31 @@ public sealed class FolderItem : INotifyPropertyChanged
     public DateTime Modified { get; init; }
     /// <summary>Solo en la nube: no se abre para la miniatura (se descargaría entero).</summary>
     public bool Cloud { get; init; }
-    /// <summary>Clave de su miniatura (null en las carpetas y en los de la nube).</summary>
+    /// <summary>Clave de su miniatura automática y del vistazo (null en las carpetas y en los de la nube).</summary>
     public string? Key { get; init; }
+    /// <summary>Una unidad (C:, D:…) en la vista de unidades; con <see cref="Network"/>, de red.</summary>
+    public bool IsDrive { get; init; }
+    public bool Network { get; init; }
+    /// <summary>Su huella en la biblioteca, si se abrió alguna vez (para la miniatura elegida a mano).</summary>
+    public string? Fingerprint { get; set; }
+
+    private string? _manualKey;
+    /// <summary>La miniatura elegida a mano (clave e instante); null, la automática.</summary>
+    public string? ManualKey => _manualKey;
+    public double? ManualTime { get; private set; }
+    /// <summary>La clave de la miniatura que se enseña: la elegida a mano o la automática.</summary>
+    public string? ThumbKey => _manualKey ?? Key;
+
+    /// <summary>Cambia entre la miniatura elegida a mano y la automática: la que había se suelta.</summary>
+    public void SetManual(string? key, double? time)
+    {
+        if (_manualKey == key)
+            return;
+        _manualKey = key;
+        ManualTime = time;
+        Thumb = null;
+        Info = null;
+    }
 
     private ImageSource? _thumb;
     private FolderThumbInfo? _info;
@@ -30,6 +53,8 @@ public sealed class FolderItem : INotifyPropertyChanged
     private double _progress;
     private bool _current;
     private string? _letter;
+    private ImageSource? _peekImage;
+    private int _peekIndex = -1;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -47,7 +72,7 @@ public sealed class FolderItem : INotifyPropertyChanged
             if (_thumb == value)
                 return;
             _thumb = value;
-            Changed(nameof(Thumb), nameof(Glyph), nameof(GlyphVisibility));
+            Changed(nameof(Thumb), nameof(DisplayThumb), nameof(Glyph), nameof(GlyphVisibility));
         }
     }
 
@@ -124,7 +149,40 @@ public sealed class FolderItem : INotifyPropertyChanged
         }
     }
 
-    public string Glyph => IsFolder ? GlyphFolder : Cloud ? GlyphCloud : _thumb == null && _info is { Failed: true } ? GlyphFilm : "";
+    /// <summary>Lo que enseña la miniatura: el frame del vistazo bajo el ratón o la de siempre.</summary>
+    public ImageSource? DisplayThumb => _peekImage ?? _thumb;
+
+    /// <summary>Vistazo: el frame más cercano ya hecho al punto del ratón; null, la miniatura de siempre.</summary>
+    public ImageSource? PeekImage
+    {
+        get => _peekImage;
+        set
+        {
+            if (_peekImage == value)
+                return;
+            _peekImage = value;
+            Changed(nameof(PeekImage), nameof(DisplayThumb));
+        }
+    }
+
+    /// <summary>Vistazo: cuál de los 10 frames toca (la marca azul de abajo); -1 sin vistazo.</summary>
+    public int PeekIndex
+    {
+        get => _peekIndex;
+        set
+        {
+            if (_peekIndex == value)
+                return;
+            _peekIndex = value;
+            Changed(nameof(PeekIndex), nameof(PeekVisibility), nameof(PeekBefore), nameof(PeekAfter));
+        }
+    }
+
+    public Visibility PeekVisibility => _peekIndex >= 0 ? Visibility.Visible : Visibility.Collapsed;
+    public GridLength PeekBefore => new(Math.Max(0, _peekIndex), GridUnitType.Star);
+    public GridLength PeekAfter => new(Math.Max(0, FolderThumbnails.PeekFrames - 1 - _peekIndex), GridUnitType.Star);
+
+    public string Glyph => IsDrive ? Network ? GlyphNetwork : GlyphDrive : IsFolder ? GlyphFolder : Cloud ? GlyphCloud : _thumb == null && _info is { Failed: true } ? GlyphFilm : "";
     public Visibility GlyphVisibility => Glyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     private double Duration => _info is { Failed: false, Duration: > 0 } info ? info.Duration : _duration ?? 0;
@@ -142,6 +200,8 @@ public sealed class FolderItem : INotifyPropertyChanged
     {
         get
         {
+            if (IsDrive)
+                return Name;
             var lines = new List<string> { Name, Modified.ToLocalTime().ToString("g", Loc.Culture) + (IsFolder ? "" : " · " + FolderListing.SizeText(Size)) };
             if (_info is { Failed: false, Width: > 0 } info)
                 lines.Add($"{info.Width} × {info.Height}" + (info.Fps > 0 ? $" · {info.Fps.ToString("0.###", Loc.Culture)} fps" : ""));
@@ -158,6 +218,8 @@ public sealed class FolderItem : INotifyPropertyChanged
 public static class FolderListing
 {
     public const string SortDate = "date", SortName = "name", SortSize = "size";
+    /// <summary>La vista de unidades (al subir desde la raíz de una): no es una carpeta.</summary>
+    public const string DrivesPath = "::drives";
 
     /// <summary>Las mismas extensiones que «Abrir vídeo».</summary>
     private static readonly HashSet<string> Extensions = new(FileAssociations.Extensions, StringComparer.OrdinalIgnoreCase);
@@ -197,6 +259,45 @@ public static class FolderListing
         Sort(videos, sort, descending);
         folders.AddRange(videos);
         return folders;
+    }
+
+    /// <summary>
+    /// Las unidades (nombre y letra). La etiqueta de una unidad de red desconectada o de un lector sin disco puede tardar:
+    /// cada una se pregunta aparte y las que no contestan en "timeout" salen solo con la letra.
+    /// </summary>
+    public static List<FolderItem> Drives(TimeSpan timeout)
+    {
+        DriveInfo[] drives;
+        try
+        {
+            drives = DriveInfo.GetDrives();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+        var labels = drives.Select(d => Task.Run(() =>
+        {
+            try
+            {
+                return d.IsReady ? d.VolumeLabel : null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                return null;
+            }
+        })).ToArray();
+        Task.WaitAll(labels, timeout);
+        var items = new List<FolderItem>();
+        for (var i = 0; i < drives.Length; i++)
+        {
+            var letter = drives[i].Name.TrimEnd('\\');
+            var label = labels[i].IsCompletedSuccessfully ? labels[i].Result : null;
+            var type = drives[i].DriveType;
+            var name = label is { Length: > 0 } ? $"{label} ({letter})" : type == DriveType.Fixed ? $"{S.FolderLocalDisk} ({letter})" : letter;
+            items.Add(new FolderItem { Path = drives[i].Name, Name = name, IsFolder = true, IsDrive = true, Network = type == DriveType.Network });
+        }
+        return items;
     }
 
     private static void Sort(List<FolderItem> items, string sort, bool descending)

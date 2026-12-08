@@ -562,4 +562,13 @@ public sealed class GermanStrings : Strings
     public override string FolderGripTip => "Ziehen, um die Miniaturen zu vergrößern oder zu verkleinern (Doppelklick: normale Größe). Auch Strg + Mausrad";
     public override string FolderShowInExplorer => "Im Explorer anzeigen";
     public override string CompareWithThisFile => "Mit diesem Video vergleichen";
+    public override string FolderSearchPlaceholder => "Im Ordner suchen";
+    public override string FolderNoMatches => "Kein Name passt";
+    public override string FolderPlacesTip => "Laufwerke und zuletzt geöffnete Ordner";
+    public override string FolderDrives => "Laufwerke";
+    public override string FolderRecent => "Zuletzt geöffnete Ordner";
+    public override string FolderLocalDisk => "Lokaler Datenträger";
+    public override string UseFrameAsVideoThumbnail => "Diesen Frame als Vorschaubild des Videos verwenden";
+    public override string ResetVideoThumbnail => "Wieder das automatische Vorschaubild verwenden";
+    public override string VideoThumbnailSet => "Vorschaubild des Videos geändert";
 }

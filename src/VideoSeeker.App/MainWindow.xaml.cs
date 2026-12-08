@@ -1382,6 +1382,10 @@ public partial class MainWindow : Window
             case Key.B:
                 AddBookmark();
                 break;
+            // Con el teclado en el explorador de carpetas, su buscador; si no, el de los bookmarks.
+            case Key.F when ctrl && FolderList.IsKeyboardFocusWithin:
+                FocusFolderSearch();
+                break;
             case Key.F when ctrl:
                 OpenSearch();
                 break;
