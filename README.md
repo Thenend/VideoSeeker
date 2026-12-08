@@ -17,6 +17,11 @@ Free and open source (GPL v3). No ads, no accounts, no data collection.
 - Fullscreen with no interface: the controls float in when you move the mouse to the bottom, or stay pinned with Tab.
 - Back and forward through the videos you have opened, like browser tabs, with the arrows next to *Open video*, the mouse side buttons or the browser keys. Each video reopens where you left it.
 
+**Folder browser**
+- Ctrl + E opens a strip across the top of the window with the subfolders and videos of the current video's folder, newest first (or by name or size). Click one to play it; Ctrl + Page Up / Page Down go to the previous / next video in the folder, even with the strip closed.
+- Thumbnails that show something useful, not the first frame: VideoSeeker looks at a few frames across each video and skips black, white or flat ones. They are made in the background at the lowest priority, so playback is not affected, and kept for next time.
+- Each card shows the duration, how far you watched and how many bookmarks it has; the open video is framed. Drag a card onto the window to compare, or right-click it to compare, copy the file or show it in Explorer.
+
 **Frame-accurate inspection**
 - Up / Down (or `,` / `.`) step one frame instantly, forwards and backwards: nearby frames are kept in a cache on the graphics card, so going back never waits for the decoder.
 - Drag over the image to scrub frame by frame. Dragging the seek bar always shows the exact frame, even on heavy 4K files.
@@ -71,7 +76,9 @@ Requirements: Windows 10 or 11, 64-bit, and a graphics card with DirectX 11 (any
 | Fullscreen | F, Enter, double-click on the video (Esc to leave; Tab pins the controls) |
 | Mute · audio track · subtitles | M · A · S |
 | Open a video | Ctrl + O, or drag it onto the window |
-| Previous / next video | Mouse side buttons, or the arrows next to *Open video* |
+| Back / forward through opened videos | Mouse side buttons, or the arrows next to *Open video* |
+| Folder browser · previous / next video in the folder | Ctrl + E · Ctrl + Page Up / Page Down |
+| In the folder browser: parent folder · refresh | Backspace or Alt + ↑ · F5 |
 | Zoom into a range | Right-drag on a bar, Z (±5 s), Ctrl + wheel on a bar |
 | Range start / end at the current frame | I / O (Shift + I / O go there; Alt + X clears) |
 | Loop the video · loop the range | R · Shift + R |
