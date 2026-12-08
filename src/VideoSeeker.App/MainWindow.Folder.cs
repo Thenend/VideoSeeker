@@ -347,9 +347,12 @@ public partial class MainWindow
         _folderPath = result.Shown;
         if (!drives)
             RememberFolder(result.Shown);
-        // Otra carpeta: el buscador se vacía.
+        // Otra carpeta: el buscador se vacía y los vistazos a medias de la anterior ya no se acaban.
         if (!sameFolder)
+        {
             ClearFolderFilter();
+            _folderThumbs.ForgetPendingPeeks();
+        }
         var items = result.Items ?? [];
         foreach (var (item, data) in result.Counts)
         {
@@ -593,7 +596,7 @@ public partial class MainWindow
             if (item.Info != null || _folderThumbs.InfoOf(key) is { } known && (item.Info = known) != null)
                 LoadFolderThumb(item);
             else
-                wanted.Add(new FolderThumbJob(key, item.Path, item.ManualTime));
+                wanted.Add(new FolderThumbJob(key, item.Path, item.ManualTime, Visible: i >= first && i <= last));
         }
         _folderThumbs.SetWanted(wanted);
         // Lejos (más de tres pantallas): fuera de memoria.
@@ -683,8 +686,13 @@ public partial class MainWindow
         var key = item.Key!;
         _peekOrder.Remove(key);
         _peekOrder.Add(key);
-        if (_peekFrames.ContainsKey(key))
+        if (_peekFrames.TryGetValue(key, out var known))
+        {
+            // Ya pasó el ratón por ella: si quedó a medias (se pasó a otra tarjeta antes de acabar), se sigue.
+            if (known.Any(f => f == null) && !_folderThumbs.HasPeek(key))
+                _folderThumbs.RequestPeek(key, item.Path, index);
             return;
+        }
         _peekFrames[key] = new ImageSource?[FolderThumbnails.PeekFrames];
         _peekTimes[key] = new double[FolderThumbnails.PeekFrames];
         // Los de los últimos 16 vídeos (unos 2 MB cada uno).

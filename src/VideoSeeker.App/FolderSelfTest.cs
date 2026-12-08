@@ -65,13 +65,15 @@ public partial class MainWindow
         var root4k = root + "-4k";
         var rootGop = root + "-keyframes";
         var rootMany = root + "-muchos";
+        var rootHard = root + "-dificiles";
         try
         {
             await Task.Delay(1000);
             // ---- Los vídeos de prueba ----
-            foreach (var folder in new[] { root, root4k, rootGop, rootMany })
+            foreach (var folder in new[] { root, root4k, rootGop, rootMany, rootHard })
                 if (Directory.Exists(folder))
                     Directory.Delete(folder, recursive: true);
+            Directory.CreateDirectory(rootHard);
             Directory.CreateDirectory(Path.Combine(root, "sub"));
             Directory.CreateDirectory(root4k);
             Directory.CreateDirectory(rootGop);
@@ -120,6 +122,16 @@ public partial class MainWindow
             // de vídeo (con solo keyframes, los 10 frames del vistazo serían el mismo).
             await Make($"-f lavfi -i testsrc2=size=640x360:rate=30:duration=100 -c:v libx264 -preset ultrafast -g 3000 -keyint_min 3000 -sc_threshold 0 -pix_fmt yuv420p \"{Path.Combine(rootGop, $"largo {stamp}.mp4")}\"");
             await Make($"-f lavfi -i testsrc2=size=640x360:rate=30:duration=8 -c:v libx264 -preset ultrafast -g 1000 -keyint_min 1000 -sc_threshold 0 -pix_fmt yuv420p \"{Path.Combine(rootGop, $"corto {stamp}.mp4")}\"");
+            // Difíciles: un MP4 grabado por trozos (su índice no tiene los keyframes) y, si están, los de las muestras con los
+            // que falló el vistazo (enlazados con nombres de esta vez, para que no salgan de la caché).
+            await Make($"-f lavfi -i testsrc2=size=640x360:rate=30:duration=120 -c:v libx264 -preset ultrafast -g 60 -pix_fmt yuv420p -movflags frag_keyframe+empty_moov \"{Path.Combine(rootHard, $"trozos {stamp}.mp4")}\"");
+            var samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "samples"));
+            if (!Directory.Exists(samples))
+                samples = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mainVideo)!, ".."));
+            foreach (var name in new[] { "MP3 Largo.mp4", "estanteria.mp4", "ejemplo pelicula - Gangs of New York.avi" })
+                // Uno de solo lectura no: el enlace lo sería también y no se podría borrar sin tocar el original.
+                if (File.Exists(Path.Combine(samples, name)) && !File.GetAttributes(Path.Combine(samples, name)).HasFlag(FileAttributes.ReadOnly))
+                    CreateHardLink(Path.Combine(rootHard, $"{Path.GetFileNameWithoutExtension(name)} {stamp}{Path.GetExtension(name)}"), Path.Combine(samples, name), 0);
             // Una carpeta con muchos vídeos 4K (para ver que el vistazo va por delante de sus miniaturas).
             for (var i = 1; i <= 40; i++)
             {
@@ -395,6 +407,9 @@ public partial class MainWindow
             Open(mainVideo);
             await Until(() => _currentPath == mainVideo && _duration > 0, 5000);
             await Task.Delay(2500);
+            // Desde el principio (si no, sigue donde se dejó y puede acabarse antes de medir).
+            _nav.SeekTo(0);
+            await Task.Delay(300);
             if (_nav.Paused)
                 _nav.TogglePlay();
             await Task.Delay(1000);
@@ -491,6 +506,38 @@ public partial class MainWindow
             await PeekCard(_folderItems.First(i => i.Name.StartsWith("largo", StringComparison.Ordinal)), "keyframe cada 100 s");
             await PeekCard(_folderItems.First(i => i.Name.StartsWith("corto", StringComparison.Ordinal)), "8 s con un keyframe");
 
+            // ---- Vistazo interrumpido: el ratón pasa a otra tarjeta a medias, y aun así acaba ----
+            NavigateFolder(rootHard);
+            Check(await Until(() => DataStore.SamePath(_folderPath!, rootHard) && _folderItems.Count > 0 && _folderItems.All(i => i.Info != null), 60000),
+                $"vídeos difíciles: {Names()}");
+            var hardCards = _folderItems.Where(i => i.Key != null).ToList();
+            var logFrom = _folderThumbs.PeekLog.Count;
+            var sweep = Stopwatch.StartNew();
+            // Pasa por todas, sin esperar a que acaben (como al cruzar la tira con el ratón), y sale.
+            foreach (var card in hardCards)
+            {
+                PeekFolderItem(card, 4);
+                await Until(() => card.PeekImage != null, 3000);
+            }
+            EndFolderPeek();
+            var allDone = await Until(() => hardCards.All(c => _folderThumbs.HasPeek(c.Key!)), 60000);
+            Check(allDone, $"los vistazos dejados a medias se acaban solos, sin el ratón ({hardCards.Count(c => _folderThumbs.HasPeek(c.Key!))} de {hardCards.Count} en {sweep.Elapsed.TotalSeconds:0.0} s)");
+            foreach (var line in _folderThumbs.PeekLog.Skip(logFrom))
+                Log($"      {line}");
+            foreach (var card in hardCards)
+            {
+                // Al volver: los 10, sin huecos, distintos y en orden.
+                PeekFolderItem(card, 5);
+                var complete = await Until(() => _peekFrames.TryGetValue(card.Key!, out var f) && f.All(x => x != null), 5000);
+                var times = _peekTimes.GetValueOrDefault(card.Key!) ?? [];
+                var shots = _peekFrames.GetValueOrDefault(card.Key!) ?? [];
+                var ordered = complete && Enumerable.Range(1, FolderThumbnails.PeekFrames - 1).All(i => times[i] > times[i - 1]);
+                var distinct = complete && Enumerable.Range(1, FolderThumbnails.PeekFrames - 1).All(i => PixelDiff(shots[i]!, shots[i - 1]!) > 0.5);
+                Check(complete && ordered && distinct && card.PeekSegments.Distinct().Count() == 2,
+                    $"{card.Name}: al volver, los 10 frames, distintos y en orden ({string.Join(" ", times.Select(t => TimeFormat.Format(t, withMilliseconds: false)))})");
+                EndFolderPeek();
+            }
+
             // ---- Con muchos vídeos, el vistazo va por delante de sus miniaturas ----
             var preempted = _folderThumbs.Preemptions;
             made = _folderThumbs.Timings.Count;
@@ -542,7 +589,7 @@ public partial class MainWindow
             await Task.Delay(1500);
             try
             {
-                foreach (var folder in new[] { root, root4k, rootGop, rootMany })
+                foreach (var folder in new[] { root, root4k, rootGop, rootMany, rootHard })
                     if (Directory.Exists(folder))
                         Directory.Delete(folder, recursive: true);
             }
