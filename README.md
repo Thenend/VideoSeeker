@@ -47,6 +47,7 @@ Free and open source (GPL v3). No ads, no accounts, no data collection.
 
 **Compare two videos**
 - Drag a second video onto an edge of the window (or press Ctrl + Shift + O) to open it alongside the first. You can also compare with another part of the same video or with a bookmark.
+- Each video has its own timeline and controls right under it, so it is always clear which bar moves which video.
 - Sync them (Ctrl + L) and they move together frame by frame, including while playing, even with different frame rates. Hold Alt to move just one of them.
 - Wipe view (W): both videos in the same place with a line you drag to see more of one or the other.
 - Export a clip of both videos, side by side, in a single MP4.

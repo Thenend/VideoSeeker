@@ -269,6 +269,14 @@ public partial class MainWindow
                     await Task.Delay(400);
                     Check(_cmpBar.Band is { } band && Math.Abs(band.Start - (s0 + sync.Offset)) < 1e-3 && Math.Abs(band.End - (s1 + sync.Offset)) < 1e-3,
                         $"la barra de B marca su tramo: {_cmpBar.Band?.Start:0.000}–{_cmpBar.Band?.End:0.000} (A {s0:0.000}–{s1:0.000}, desfase {sync.Offset:0.000})");
+                    // La barra de zoom se abre bajo la de A; B deja el mismo hueco: imágenes iguales y controles a la par.
+                    ZoomReveal.Finish();
+                    await Task.Delay(400);
+                    var (za, zb) = (_surface.Placement, b.Surface.Placement);
+                    var (rowA, rowB) = (_cmpControlsA.TranslatePoint(default, VideoGrid).Y, _cmpControls.TranslatePoint(default, VideoGrid).Y);
+                    Check(Seek.Parent == _cmpStackA && ZoomReveal.IsOpen && Math.Abs(za.H - zb.H) <= 1 && za.Y == zb.Y && Math.Abs(rowA - rowB) < 1,
+                        $"barra de zoom bajo A: imágenes A {za.W}×{za.H} y B {zb.W}×{zb.H}, controles a {rowA:0} y {rowB:0}");
+                    CaptureWindowContent(Png("zona"), Log);
                     var (window, _) = BuildCompareExportDialog(s0, s1);
                     window.Show();
                     await Task.Delay(2500);

@@ -322,9 +322,11 @@
         </Grid>
 
         <!-- Barras y botones. En pantalla completa sin fijar (chincheta o Tab) salen de aquí y flotan sobre la parte de
-             abajo de la imagen, en ControlsPopup, solo mientras el ratón está abajo (MainWindow.Fullscreen.cs). -->
+             abajo de la imagen, en ControlsPopup, solo mientras el ratón está abajo (MainWindow.Fullscreen.cs). Al comparar
+             dos vídeos, la barra, la de zoom, el frame anterior, el play, el frame siguiente, los tiempos y el altavoz se
+             mudan bajo la imagen de A (MainWindow.Compare.cs, MoveMainControls); aquí queda lo que no es de un vídeo. -->
         <Border x:Name="ControlsHost" Grid.Row="1" Grid.ColumnSpan="2">
-        <StackPanel>
+        <StackPanel x:Name="ControlsStack">
         <c:SeekBar x:Name="Seek" Margin="8,4,8,0" />
 
         <!-- Se abre y se cierra en altura, quieta, mientras la barra de arriba sube o baja (Reveal). -->
@@ -364,15 +366,15 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0">
+          <StackPanel x:Name="TransportPanel" Grid.Column="1" Orientation="Horizontal" Margin="8,0">
             <!-- El bucle a la izquierda y la velocidad a la derecha, del mismo ancho: el play queda justo en el centro. -->
             <Button x:Name="LoopButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}" Content="&#xE8EE;"
                     Width="56" Margin="0,0,6,0" ToolTip="{l:Tr VideoLoopTip}" Click="OnLoopClick" />
-            <RepeatButton Style="{StaticResource ToolRepeatButton}" FontFamily="{StaticResource Icons}" Content="&#xE892;"
+            <RepeatButton x:Name="StepBackButton" Style="{StaticResource ToolRepeatButton}" FontFamily="{StaticResource Icons}" Content="&#xE892;"
                           ToolTip="{l:Tr PreviousFrameTip}" Click="OnStepBackClick" MouseWheel="OnFrameWheel" />
             <Button x:Name="PlayButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}" FontSize="18"
                     Content="&#xE768;" ToolTip="{l:Tr PlayTip}" Click="OnPlayClick" MouseWheel="OnFrameWheel" />
-            <RepeatButton Style="{StaticResource ToolRepeatButton}" FontFamily="{StaticResource Icons}" Content="&#xE893;"
+            <RepeatButton x:Name="StepForwardButton" Style="{StaticResource ToolRepeatButton}" FontFamily="{StaticResource Icons}" Content="&#xE893;"
                           ToolTip="{l:Tr NextFrameTip}" Click="OnStepForwardClick" MouseWheel="OnFrameWheel" />
             <Button x:Name="SpeedButton" Style="{StaticResource ToolButton}" Width="56" Margin="6,0,0,0" Padding="4,4"
                     ToolTip="{l:Tr SpeedTip}" Click="OnSpeedClick" MouseWheel="OnSpeedWheel"
@@ -380,7 +382,7 @@
                 <TextBlock x:Name="SpeedText" FontFamily="Consolas" FontSize="13" Text="1×" />
             </Button>
           </StackPanel>
-          <DockPanel Grid.Column="0" LastChildFill="False" ClipToBounds="True">
+          <DockPanel x:Name="InfoPanel" Grid.Column="0" LastChildFill="False" ClipToBounds="True">
             <!-- Historial de vídeos, como en el navegador; clic derecho: la lista de ese lado. -->
             <Button x:Name="HistoryBackButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}" FontSize="13"
                     Padding="6,4" Content="&#xE72B;" ToolTipService.ShowOnDisabled="True"
@@ -404,7 +406,7 @@
                        FontSize="13" TextTrimming="CharacterEllipsis" MaxWidth="320"
                        ToolTip="{l:Tr CurrentBookmarkTip}" />
           </DockPanel>
-          <DockPanel Grid.Column="2" LastChildFill="False">
+          <DockPanel x:Name="RightPanel" Grid.Column="2" LastChildFill="False">
 
             <!-- Bookmarks a la derecha del todo, como su panel: el del panel en el extremo y el ojo de las marcas a su
                  izquierda, separados del resto. -->

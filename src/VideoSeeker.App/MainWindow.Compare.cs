@@ -10,16 +10,19 @@ using VideoSeeker.App.Controls;
 namespace VideoSeeker.App;
 
 /// <summary>
-/// Comparar dos vídeos: el abierto (A, el que manda: sus barras, sus bookmarks, su audio) y otro (B) a su lado, con su
+/// Comparar dos vídeos: el abierto (A, el que manda: sus bookmarks, su zona, su audio) y otro (B) a su lado, con su
 /// propia cadena (<see cref="ComparePane"/>). B va a la derecha, a la izquierda, arriba o abajo (donde se soltó al
-/// arrastrarlo, o lo elegido en el menú; se recuerda). Encima de cada imagen, su nombre y su frame; B lleva además el candado, el desfase,
-/// la × para cerrar, una barra fina y sus controles; en el centro, sobre la línea que los separa, el botón
+/// arrastrarlo, o lo elegido en el menú; se recuerda). Como dos reproductores iguales (Mario, 9 de diciembre: con la
+/// barra de A a todo el ancho no se sabía qué barra movía qué vídeo): encima de cada imagen, su nombre (B, con la ×);
+/// debajo, lo suyo: su barra, del mismo tamaño en los dos, y sus controles (frame anterior, play, frame siguiente,
+/// tiempo, frame y sonido). Los de A son los de la ventana, que se mudan bajo su imagen con la barra de zoom; abajo, a
+/// lo ancho, queda lo que no es de un vídeo. Entre las dos filas de controles, sobre la línea que los separa, el botón
 /// «Sincronizar» (el candado). Sueltos, el teclado mueve el activo (borde azul) y la rueda y el arrastre, la
 /// imagen bajo el ratón; bloqueados (<see cref="CompareSync"/>), todo lo que mueve A mueve B.
 /// </summary>
 public partial class MainWindow
 {
-    private const double CompareHeaderHeight = 24, CompareBarHeight = 14, CompareControlsHeight = 30, CompareGap = 4;
+    private const double CompareHeaderHeight = 24, CompareControlsHeight = 30, CompareGap = 4;
 
     private ComparePane? _compare;
     private CompareSync? _sync;
@@ -62,6 +65,15 @@ public partial class MainWindow
     private Grid _cmpControls = null!;
     // Al dar sonido a B se silenció A (se le devuelve al quitárselo a B o al cerrar).
     private bool _aMutedForB;
+    // Bajo cada imagen, lo suyo. A: su barra, la de zoom y su fila de controles (los de la ventana, mudados aquí mientras
+    // se compara). B: su barra, un hueco del alto de la de zoom (las dos filas de controles, a la misma altura) y la suya.
+    private Border _cmpBottomA = null!, _cmpBottomB = null!, _cmpZoomGapB = null!, _cmpMuteHostA = null!;
+    private StackPanel _cmpStackA = null!, _cmpButtonsA = null!, _cmpTextsA = null!;
+    private Grid _cmpControlsA = null!;
+    // Lo que se mudó y de dónde (para devolverlo igual al cerrar).
+    private readonly List<(FrameworkElement Element, DependencyObject Parent, int Index)> _cmpMoved = [];
+    // El hueco hacia el otro vídeo (CompareGap / 2) del lado de A.
+    private Thickness _cmpASide;
 
     private static readonly Brush CompareActiveBrush = Frozen(Color.FromRgb(0x4C, 0x9B, 0xFF));
     private static readonly Brush CompareLockedBack = Frozen(Color.FromArgb(0x33, 0x4C, 0x9B, 0xFF));
@@ -255,7 +267,9 @@ public partial class MainWindow
 
         // A: nombre y frame.
         _cmpNameA = Name();
+        // Su frame ya está en su fila de controles, como el de B.
         _cmpFrameTextA = FrameLabel();
+        _cmpFrameTextA.Visibility = Visibility.Collapsed;
         var dockA = new DockPanel();
         DockPanel.SetDock(_cmpFrameTextA, Dock.Right);
         dockA.Children.Add(_cmpFrameTextA);
@@ -282,14 +296,11 @@ public partial class MainWindow
         var headerB = _cmpHeaderB = new Border { Background = panel, Height = CompareHeaderHeight, VerticalAlignment = VerticalAlignment.Top, Child = dockB };
         headerB.MouseLeftButtonDown += (_, _) => SetCompareActive(true);
 
-        _cmpBar = new CompareBar();
+        // La barra de B, del tamaño y en el sitio de la de A (su pista a la misma altura).
+        _cmpBar = new CompareBar { Height = Seek.Height, Margin = Seek.Margin };
         _cmpBar.SeekRequested += OnCompareBarSeek;
-        var barHost = new Border
-        {
-            Background = panel, Height = CompareBarHeight, VerticalAlignment = VerticalAlignment.Bottom, Child = _cmpBar,
-            Margin = new Thickness(0, 0, 0, CompareControlsHeight),
-        };
         BuildCompareControls(panel, muted);
+        BuildCompareBottoms();
         _cmpOutside = new TextBlock
         {
             Foreground = muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -300,8 +311,7 @@ public partial class MainWindow
         _cmpCellB = new Grid { Background = Brushes.Black };
         _cmpCellB.Children.Add(headerB);
         _cmpCellB.Children.Add(_cmpOutside);
-        _cmpCellB.Children.Add(barHost);
-        _cmpCellB.Children.Add(_cmpControls);
+        _cmpCellB.Children.Add(_cmpBottomB);
         _cmpCellB.Children.Add(_cmpFrameB);
         BuildCompareWipe(muted);
     }
@@ -314,6 +324,8 @@ public partial class MainWindow
             if (!_compareUiBuilt)
                 return;
             VideoGrid.Children.Remove(_cmpHeaderA);
+            VideoGrid.Children.Remove(_cmpBottomA);
+            MoveMainControls(false);
             VideoGrid.Children.Remove(_cmpFrameA);
             VideoGrid.Children.Remove(_cmpCellB);
             VideoGrid.Children.Remove(_cmpLockHost);
@@ -335,10 +347,11 @@ public partial class MainWindow
         if (fresh)
         {
             pane.Placeholder.Tag = "B";
-            pane.Placeholder.Margin = new Thickness(1, CompareHeaderHeight, 1, CompareBottomHeight + 1);
             if (!_cmpCellB.Children.Contains(pane.Placeholder) && !VideoGrid.Children.Contains(pane.Placeholder))
                 _cmpCellB.Children.Insert(1, pane.Placeholder);
+            MoveMainControls(true);
             VideoGrid.Children.Add(_cmpHeaderA);
+            VideoGrid.Children.Add(_cmpBottomA);
             VideoGrid.Children.Add(_cmpFrameA);
             VideoGrid.Children.Add(_cmpCellB);
             VideoGrid.Children.Add(_cmpLockHost);
@@ -352,6 +365,7 @@ public partial class MainWindow
         var bFirst = placement is "left" or "top";
         if (!fresh && stacked == _compareStacked && bFirst == _compareBFirst && wipe == _compareWipe)
         {
+            UpdateCompareMargins();
             UpdateWipe();
             return;
         }
@@ -364,26 +378,26 @@ public partial class MainWindow
             else
                 VideoGrid.ColumnDefinitions.Add(new ColumnDefinition());
         var (cellA, cellB) = bFirst ? (1, 0) : (0, 1);
-        foreach (var element in new UIElement[] { VideoArea, EmptyHint, _cmpHeaderA, _cmpFrameA })
+        foreach (var element in new UIElement[] { VideoArea, EmptyHint, _cmpHeaderA, _cmpBottomA, _cmpFrameA })
         {
             Grid.SetColumn(element, stacked ? 0 : cellA);
             Grid.SetRow(element, stacked ? cellA : 0);
         }
         Grid.SetColumn(_cmpCellB, stacked ? 0 : cellB);
         Grid.SetRow(_cmpCellB, stacked ? cellB : 0);
-        // Las dos imágenes del mismo tamaño: A deja abajo el sitio de los controles de B, y el hueco entre las dos se
-        // reparte (cada una, la mitad del lado que da a la otra).
+        // Las dos imágenes del mismo tamaño (debajo, lo mismo de alto en los dos), y el hueco entre las dos se reparte
+        // (cada una, la mitad del lado que da a la otra).
         var half = CompareGap / 2;
         Thickness Toward(bool towardsFirst) => stacked
             ? towardsFirst ? new Thickness(0, half, 0, 0) : new Thickness(0, 0, 0, half)
             : towardsFirst ? new Thickness(half, 0, 0, 0) : new Thickness(0, 0, half, 0);
-        var aSide = Toward(towardsFirst: bFirst);
+        var aSide = _cmpASide = Toward(towardsFirst: bFirst);
         _cmpHeaderA.Margin = new Thickness(aSide.Left, aSide.Top, aSide.Right, 0);
+        _cmpBottomA.Margin = new Thickness(aSide.Left, 0, aSide.Right, aSide.Bottom);
         _cmpFrameA.Margin = aSide;
-        VideoArea.Margin = new Thickness(1 + aSide.Left, CompareHeaderHeight + aSide.Top, 1 + aSide.Right, CompareBottomHeight + 1 + aSide.Bottom);
         _cmpCellB.Margin = Toward(towardsFirst: !bFirst);
         // La cortinilla: la imagen de A ocupa las dos columnas y la de B (su hueco) pasa a estar encima, del mismo tamaño.
-        var image = new Thickness(1, CompareHeaderHeight, 1, CompareBottomHeight + 1);
+        // Las barras y los controles de cada uno siguen en su columna, bajo su lado.
         Grid.SetColumnSpan(VideoArea, wipe ? 2 : 1);
         Grid.SetColumnSpan(EmptyHint, wipe ? 2 : 1);
         var holder = pane.Placeholder;
@@ -391,7 +405,6 @@ public partial class MainWindow
         {
             Grid.SetColumn(VideoArea, 0);
             Grid.SetColumn(EmptyHint, 0);
-            VideoArea.Margin = image;
             _cmpCellB.Children.Remove(holder);
             if (!VideoGrid.Children.Contains(holder))
                 VideoGrid.Children.Add(holder);
@@ -401,7 +414,6 @@ public partial class MainWindow
             if (!VideoGrid.Children.Contains(_cmpWipe))
                 VideoGrid.Children.Add(_cmpWipe);
             Grid.SetColumnSpan(_cmpWipe, 2);
-            _cmpWipe.Margin = image;
         }
         else
         {
@@ -411,9 +423,28 @@ public partial class MainWindow
                 _cmpCellB.Children.Insert(1, holder);
             Grid.SetColumnSpan(holder, 1);
         }
-        holder.Margin = image;
+        UpdateCompareMargins();
         PlaceCompareLock();
         UpdateWipe();
+    }
+
+    /// <summary>
+    /// Los huecos de las dos imágenes: arriba, la cabecera; abajo, lo que mide lo de debajo de A (cambia al abrirse o
+    /// cerrarse la barra de zoom, también durante la animación), y B deja lo mismo. Con la cortinilla, las dos (y la
+    /// línea) ocupan las dos columnas.
+    /// </summary>
+    private void UpdateCompareMargins()
+    {
+        if (_compare is not { } pane || !_compareUiBuilt)
+            return;
+        _cmpZoomGapB.Height = ZoomReveal.ActualHeight;
+        var bottom = CompareBottomHeight + 1;
+        var image = new Thickness(1, CompareHeaderHeight, 1, bottom);
+        var a = _cmpASide;
+        VideoArea.Margin = _compareWipe ? image : new Thickness(1 + a.Left, CompareHeaderHeight + a.Top, 1 + a.Right, bottom + a.Bottom);
+        pane.Placeholder.Margin = image;
+        if (_compareWipe)
+            _cmpWipe.Margin = image;
     }
 
     // ---- Cortinilla ----
@@ -557,8 +588,9 @@ public partial class MainWindow
         }
     }
 
-    // Lo que ocupan bajo la imagen de B su barra fina (y sus controles): A deja lo mismo, para que midan igual.
-    private static double CompareBottomHeight => CompareBarHeight + CompareControlsHeight;
+    // Lo que ocupa lo de debajo de la imagen de A (su barra, la de zoom si está y sus controles); B deja lo mismo.
+    private double CompareBottomHeight => _cmpBottomA.ActualHeight > 0 ? _cmpBottomA.ActualHeight
+        : Seek.Height + Seek.Margin.Top + Seek.Margin.Bottom + ZoomReveal.ActualHeight + CompareControlsHeight;
 
     /// <summary>Dónde va B ("right", "left", "top", "bottom"): se recuerda y se aplica ya si se está comparando.</summary>
     private void SetComparePlacement(string placement)
@@ -670,7 +702,7 @@ public partial class MainWindow
         var texts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
         texts.Children.Add(_cmpTimeB);
         texts.Children.Add(_cmpFrameTextB);
-        _cmpControls = new Grid { Background = panel, Height = CompareControlsHeight, VerticalAlignment = VerticalAlignment.Bottom };
+        _cmpControls = new Grid { Height = CompareControlsHeight };
         _cmpControls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _cmpControls.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _cmpControls.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -679,25 +711,143 @@ public partial class MainWindow
         _cmpControls.Children.Add(buttons);
         _cmpControls.Children.Add(texts);
         _cmpControls.Children.Add(_cmpMute);
-        _cmpControls.MouseLeftButtonDown += (_, _) => SetCompareActive(true);
         _cmpControls.SizeChanged += (_, _) => FitCompareControls();
     }
 
-    // Si no cabe todo, fuera primero los tiempos y luego el frame (los botones y el sonido siempre).
+    // Si no cabe todo, fuera primero dónde se está en la zona (A), luego los tiempos y luego el frame (los botones y el
+    // sonido siempre).
     private void FitCompareControls()
     {
         if (!_compareUiBuilt)
             return;
-        var room = _cmpControls.ColumnDefinitions[1].ActualWidth;
-        _cmpTimeB.Visibility = Visibility.Visible;
-        _cmpFrameTextB.Visibility = Visibility.Visible;
-        _cmpTimeB.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        _cmpFrameTextB.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var (time, frame) = (_cmpTimeB.DesiredSize.Width, _cmpFrameTextB.DesiredSize.Width);
-        if (time + frame > room)
-            _cmpTimeB.Visibility = Visibility.Collapsed;
-        if (frame > room)
-            _cmpFrameTextB.Visibility = Visibility.Collapsed;
+        Fit(_cmpControls, [_cmpTimeB, _cmpFrameTextB]);
+        if (_compare != null && _cmpTextsA.Children.Count > 0)
+            Fit(_cmpControlsA, [RangePosText, TimeText, FrameText]);
+
+        // Los textos, de los que se quitan antes a los que se quitan después.
+        static void Fit(Grid row, TextBlock[] texts)
+        {
+            var room = row.ColumnDefinitions[1].ActualWidth;
+            var widths = new double[texts.Length];
+            for (var i = 0; i < texts.Length; i++)
+            {
+                texts[i].Visibility = Visibility.Visible;
+                texts[i].Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                widths[i] = texts[i].DesiredSize.Width;
+            }
+            var total = widths.Sum();
+            for (var i = 0; i < texts.Length - 1 && total > room; i++)
+            {
+                texts[i].Visibility = Visibility.Collapsed;
+                total -= widths[i];
+            }
+            if (total > room)
+                texts[^1].Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>
+    /// Lo de debajo de cada imagen. B: su barra, el hueco de la de zoom y sus controles. A: lo mismo, con los de la
+    /// ventana (se mudan aquí al comparar, <see cref="MoveMainControls"/>); su fila, como la de B. La rueda y el botón
+    /// central no siguen hacia la imagen (cambiarían la velocidad), y tocar cualquiera lo hace el activo.
+    /// </summary>
+    private void BuildCompareBottoms()
+    {
+        var bg = (Brush)FindResource("Bg");
+        _cmpZoomGapB = new Border();
+        var stackB = new StackPanel();
+        stackB.Children.Add(_cmpBar);
+        stackB.Children.Add(_cmpZoomGapB);
+        stackB.Children.Add(_cmpControls);
+        _cmpBottomB = new Border { Background = bg, VerticalAlignment = VerticalAlignment.Bottom, Child = stackB };
+
+        _cmpButtonsA = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        _cmpTextsA = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
+        _cmpMuteHostA = new Border { VerticalAlignment = VerticalAlignment.Center };
+        _cmpControlsA = new Grid { Height = CompareControlsHeight };
+        _cmpControlsA.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _cmpControlsA.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _cmpControlsA.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(_cmpTextsA, 1);
+        Grid.SetColumn(_cmpMuteHostA, 2);
+        _cmpControlsA.Children.Add(_cmpButtonsA);
+        _cmpControlsA.Children.Add(_cmpTextsA);
+        _cmpControlsA.Children.Add(_cmpMuteHostA);
+        _cmpControlsA.SizeChanged += (_, _) => FitCompareControls();
+        _cmpStackA = new StackPanel();
+        _cmpStackA.Children.Add(_cmpControlsA);
+        _cmpBottomA = new Border { Background = bg, VerticalAlignment = VerticalAlignment.Bottom, Child = _cmpStackA };
+        // Al abrirse o cerrarse la barra de zoom cambia su alto: las dos imágenes, con él.
+        _cmpBottomA.SizeChanged += (_, e) =>
+        {
+            if (!e.HeightChanged)
+                return;
+            UpdateCompareMargins();
+            FitCompareControls();
+        };
+
+        foreach (var (bottom, b) in new[] { (_cmpBottomA, false), (_cmpBottomB, true) })
+        {
+            bottom.PreviewMouseLeftButtonDown += (_, _) => SetCompareActive(b);
+            bottom.MouseWheel += (_, e) => e.Handled = true;
+            bottom.MouseDown += (_, e) => e.Handled |= e.ChangedButton == MouseButton.Middle;
+        }
+    }
+
+    /// <summary>
+    /// Al comparar, la barra de A, la de zoom, sus botones de frame y play, sus tiempos y su altavoz pasan de la parte de
+    /// abajo de la ventana a debajo de su imagen (son los mismos controles: todo lo que los pone al día sigue igual); al
+    /// cerrar, vuelven a su sitio. Abajo, a lo ancho, se queda lo que no es de un vídeo.
+    /// </summary>
+    private void MoveMainControls(bool compare)
+    {
+        if (compare == _cmpMoved.Count > 0)
+            return;
+        // Una línea separa lo de cada vídeo de lo de abajo, que es de los dos.
+        ControlsHost.BorderBrush = (Brush)FindResource("Line");
+        ControlsHost.BorderThickness = new Thickness(0, compare ? 1 : 0, 0, 0);
+        if (compare)
+        {
+            Move(Seek, _cmpStackA, 0);
+            Move(ZoomReveal, _cmpStackA, 1);
+            Move(StepBackButton, _cmpButtonsA, 0);
+            Move(PlayButton, _cmpButtonsA, 1);
+            Move(StepForwardButton, _cmpButtonsA, 2);
+            Move(TimeText, _cmpTextsA, 0);
+            Move(FrameText, _cmpTextsA, 1);
+            Move(RangePosText, _cmpTextsA, 2);
+            Move(MuteButton, _cmpMuteHostA, 0);
+            return;
+        }
+        // Al revés, cada uno en el sitio que dejó (los índices se tomaron uno tras otro).
+        for (var i = _cmpMoved.Count - 1; i >= 0; i--)
+        {
+            var (element, parent, index) = _cmpMoved[i];
+            Detach(element);
+            ((Panel)parent).Children.Insert(index, element);
+        }
+        _cmpMoved.Clear();
+        foreach (var text in new[] { TimeText, FrameText, RangePosText })
+            text.Visibility = Visibility.Visible;
+
+        void Move(FrameworkElement element, DependencyObject to, int index)
+        {
+            var parent = (Panel)element.Parent;
+            _cmpMoved.Add((element, parent, parent.Children.IndexOf(element)));
+            parent.Children.Remove(element);
+            if (to is Decorator decorator)
+                decorator.Child = element;
+            else
+                ((Panel)to).Children.Insert(index, element);
+        }
+
+        static void Detach(FrameworkElement element)
+        {
+            if (element.Parent is Decorator decorator)
+                decorator.Child = null;
+            else if (element.Parent is Panel panel)
+                panel.Children.Remove(element);
+        }
     }
 
     /// <summary>El play y el altavoz de B, como estén.</summary>
@@ -895,8 +1045,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// En el centro de la línea que separa los dos vídeos: lado a lado, arriba en la fila de las cabeceras (las dos le
-    /// dejan sitio junto a la línea); uno encima del otro, en la cabecera del de abajo, centrado (su nombre no llega).
+    /// En el centro de la línea que separa los dos vídeos: lado a lado, abajo, entre las dos filas de controles (las dos
+    /// le dejan sitio junto a la línea), para que se vea que es lo que une sus barras; uno encima del otro, en la
+    /// cabecera del de abajo, centrado (su nombre no llega).
     /// </summary>
     private void PlaceCompareLock()
     {
@@ -908,6 +1059,8 @@ public partial class MainWindow
         var (first, second) = _compareBFirst ? (_cmpHeaderB, _cmpHeaderA) : (_cmpHeaderA, _cmpHeaderB);
         if (_compareStacked)
         {
+            _cmpControlsA.Margin = _cmpControls.Margin = new Thickness(0);
+            _cmpLockHost.VerticalAlignment = VerticalAlignment.Top;
             _cmpLockHost.Margin = new Thickness(0, VideoGrid.ActualHeight / 2 + CompareGap / 2, 0, 0);
             first.Padding = second.Padding = new Thickness(0);
             // El nombre del de abajo no pasa del centro.
@@ -917,9 +1070,12 @@ public partial class MainWindow
         }
         else
         {
-            _cmpLockHost.Margin = new Thickness(0);
-            first.Padding = new Thickness(0, 0, room, 0);
-            second.Padding = new Thickness(room, 0, 0, 0);
+            _cmpLockHost.VerticalAlignment = VerticalAlignment.Bottom;
+            _cmpLockHost.Margin = new Thickness(0, 0, 0, (CompareControlsHeight - CompareHeaderHeight) / 2);
+            first.Padding = second.Padding = new Thickness(0);
+            var (left, right) = _compareBFirst ? (_cmpControls, _cmpControlsA) : (_cmpControlsA, _cmpControls);
+            left.Margin = new Thickness(0, 0, room, 0);
+            right.Margin = new Thickness(room, 0, 0, 0);
             _cmpNameA.MaxWidth = _cmpNameB.MaxWidth = double.PositiveInfinity;
         }
     }

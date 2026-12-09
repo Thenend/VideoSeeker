@@ -47,6 +47,7 @@ Gratis y de código abierto (GPL v3). Sin anuncios, sin cuentas y sin recogida d
 
 **Comparar dos vídeos**
 - Arrastra un segundo vídeo a un borde de la ventana (o pulsa Ctrl + Shift + O) y se abre junto al primero. También se puede comparar con otra parte del mismo vídeo o con un bookmark.
+- Cada vídeo tiene su barra y sus controles justo debajo: siempre se ve qué barra mueve qué vídeo.
 - Sincronízalos (Ctrl + L) y se mueven juntos frame a frame, también reproduciendo y aunque tengan distintos fps. Con Alt pulsado se mueve solo uno.
 - Cortinilla (W): los dos vídeos en el mismo sitio, con una línea que se arrastra para ver más de uno o de otro.
 - Exporta un clip de los dos vídeos, lado a lado, en un solo MP4.

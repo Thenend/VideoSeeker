@@ -5,8 +5,9 @@ using System.Windows.Media;
 namespace VideoSeeker.App.Controls;
 
 /// <summary>
-/// Barra fina bajo el segundo vídeo al comparar: dónde está y, con clic o arrastre, ir a otro sitio (como la principal,
-/// pero sin zoom ni bookmarks). Pide el frame bajo el cursor mientras se arrastra y confirma al soltar.
+/// Barra del segundo vídeo al comparar, bajo su imagen: dónde está y, con clic o arrastre, ir a otro sitio. Se ve como la
+/// del primero (<see cref="SeekBar"/>, del mismo alto, con la pista a la misma altura y del mismo grosor), pero sin zoom
+/// ni bookmarks. Pide el frame bajo el cursor mientras se arrastra y confirma al soltar.
 /// </summary>
 public sealed class CompareBar : FrameworkElement
 {
@@ -14,7 +15,9 @@ public sealed class CompareBar : FrameworkElement
     private static readonly Brush PlayedBrush = Frozen(Color.FromRgb(0x4C, 0x9B, 0xFF));
     private static readonly Brush BandBrush = Frozen(Color.FromArgb(0x55, 0xF0, 0xB4, 0x29));
     private static readonly Brush BandEdgeBrush = Frozen(Color.FromRgb(0xF0, 0xB4, 0x29));
-    private const double Side = 6, Track = 3, Head = 4;
+    // Como en SeekBar: margen a los lados, encima de la pista el sitio de la etiqueta y de las banderitas, su grosor y
+    // la cabeza.
+    private const double Side = 8, TrackTop = 26, Track = 6, Head = 6;
     private (double Start, double End)? _band;
 
     /// <summary>Bloqueados y con una zona en A: el tramo de B que le corresponde, como la banda ámbar de A.</summary>
@@ -68,17 +71,20 @@ public sealed class CompareBar : FrameworkElement
     {
         // Fondo transparente: así toda la altura recibe el ratón, no solo la línea.
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
-        var y = ActualHeight / 2;
-        dc.DrawRoundedRectangle(TrackBrush, null, new Rect(Side, y - Track / 2, Width0, Track), 1.5, 1.5);
+        var top = Math.Min(TrackTop, Math.Max(0, ActualHeight - Track));
+        var y = top + Track / 2;
+        dc.DrawRoundedRectangle(TrackBrush, null, new Rect(Side, top, Width0, Track), 3, 3);
         if (_band is { } band && _duration > 0)
         {
+            // Como la banda del tramo ampliado en la barra de A: desde encima de la pista hasta un poco por debajo.
             var (x0, x1) = (XAt(band.Start), XAt(band.End));
-            dc.DrawRectangle(BandBrush, null, new Rect(x0, 1, Math.Max(1, x1 - x0), ActualHeight - 2));
-            dc.DrawRectangle(BandEdgeBrush, null, new Rect(x0 - 0.5, 1, 1, ActualHeight - 2));
-            dc.DrawRectangle(BandEdgeBrush, null, new Rect(x1 - 0.5, 1, 1, ActualHeight - 2));
+            var (bandTop, bandBottom) = (Math.Max(0, top - 8), Math.Min(ActualHeight, top + Track + 3));
+            dc.DrawRectangle(BandBrush, null, new Rect(x0, bandTop, Math.Max(1, x1 - x0), bandBottom - bandTop));
+            dc.DrawRectangle(BandEdgeBrush, null, new Rect(x0 - 0.5, bandTop, 1, bandBottom - bandTop));
+            dc.DrawRectangle(BandEdgeBrush, null, new Rect(x1 - 0.5, bandTop, 1, bandBottom - bandTop));
         }
         var x = XAt(_position);
-        dc.DrawRoundedRectangle(PlayedBrush, null, new Rect(Side, y - Track / 2, Math.Max(0, x - Side), Track), 1.5, 1.5);
+        dc.DrawRoundedRectangle(PlayedBrush, null, new Rect(Side, top, Math.Max(0, x - Side), Track), 3, 3);
         dc.DrawEllipse(Brushes.White, null, new Point(x, y), Head, Head);
     }
 
