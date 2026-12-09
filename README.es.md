@@ -30,7 +30,7 @@ Gratis y de código abierto (GPL v3). Sin anuncios, sin cuentas y sin recogida d
 - Arrastrar sobre la imagen recorre el vídeo frame a frame. Al arrastrar la barra se ve siempre el frame exacto, también en archivos 4K pesados.
 - Número de frame y tiempo exactos, como `01:23.456` o como timecode `hh:mm:ss:ff`.
 - Al pasar el ratón por cualquiera de las barras se ve una miniatura del frame de ese punto sin ir a él.
-- Ctrl + rueda sobre la imagen la amplía alrededor del cursor, hasta ver los píxeles; Ctrl + arrastrar o arrastrar con el botón central la mueve. La vista se queda al reproducir, pausar o ir frame a frame, un minimapa enseña dónde estás y Ctrl + 0 vuelve a la imagen entera.
+- Ctrl + rueda sobre la imagen (o la rueda con el botón central pulsado) la amplía alrededor del cursor, hasta ver los píxeles; Ctrl + arrastrar o arrastrar con el botón central la mueve. La vista se queda al reproducir, pausar o ir frame a frame, un minimapa enseña dónde estás y Ctrl + 0 vuelve a la imagen entera.
 
 **Barra de zoom**
 - Arrastra con el botón derecho sobre la barra (o pulsa Z, o Ctrl + rueda) para abrir una segunda barra con solo ese tramo y una marca por cada frame.
@@ -84,7 +84,7 @@ Requisitos: Windows 10 u 11 de 64 bits y una tarjeta gráfica con DirectX 11 (cu
 | Explorador de carpetas · vídeo anterior / siguiente de la carpeta | Ctrl + E · Ctrl + Re Pág / Av Pág |
 | En el explorador de carpetas: carpeta de arriba · releer · buscar | Retroceso o Alt + ↑ · F5 · Ctrl + F |
 | Ampliar un tramo | Arrastrar con el botón derecho en una barra, Z (±5 s), Ctrl + rueda en una barra |
-| Ampliar la imagen · moverla · imagen entera · tamaño real | Ctrl + rueda sobre la imagen (o Ctrl + + / −) · Ctrl + arrastrar o arrastrar con el botón central · Ctrl + 0 · Ctrl + 1 |
+| Ampliar la imagen · moverla · imagen entera · tamaño real | Ctrl + rueda sobre la imagen, rueda con el botón central pulsado (o Ctrl + + / −) · Ctrl + arrastrar o arrastrar con el botón central · Ctrl + 0 · Ctrl + 1 |
 | Inicio / fin del tramo en el frame actual | I / O (Shift + I / O van a ellos; Alt + X lo quita) |
 | Bucle del vídeo · bucle del tramo | R · Shift + R |
 | Nuevo bookmark | B |

@@ -30,7 +30,7 @@ Free and open source (GPL v3). No ads, no accounts, no data collection.
 - Drag over the image to scrub frame by frame. Dragging the seek bar always shows the exact frame, even on heavy 4K files.
 - Exact frame number and time, as `01:23.456` or as a `hh:mm:ss:ff` timecode.
 - Hover over either bar to see a thumbnail of the frame at that point without going there.
-- Ctrl + mouse wheel over the image zooms into it around the cursor, up to single pixels; Ctrl + drag or middle-drag pans. The view stays put while you play, pause and step, a minimap shows where you are, and Ctrl + 0 shows the whole image again.
+- Ctrl + mouse wheel over the image (or the wheel while holding the middle button) zooms into it around the cursor, up to single pixels; Ctrl + drag or middle-drag pans. The view stays put while you play, pause and step, a minimap shows where you are, and Ctrl + 0 shows the whole image again.
 
 **Zoom bar**
 - Right-drag on the seek bar (or press Z, or Ctrl + mouse wheel) to open a second bar with just that range, with a tick for every frame.
@@ -84,7 +84,7 @@ Requirements: Windows 10 or 11, 64-bit, and a graphics card with DirectX 11 (any
 | Folder browser · previous / next video in the folder | Ctrl + E · Ctrl + Page Up / Page Down |
 | In the folder browser: parent folder · refresh · search | Backspace or Alt + ↑ · F5 · Ctrl + F |
 | Zoom into a range | Right-drag on a bar, Z (±5 s), Ctrl + wheel on a bar |
-| Zoom into the image · pan · whole image · actual size | Ctrl + wheel over the image (or Ctrl + + / −) · Ctrl + drag or middle-drag · Ctrl + 0 · Ctrl + 1 |
+| Zoom into the image · pan · whole image · actual size | Ctrl + wheel over the image, wheel with the middle button held (or Ctrl + + / −) · Ctrl + drag or middle-drag · Ctrl + 0 · Ctrl + 1 |
 | Range start / end at the current frame | I / O (Shift + I / O go there; Alt + X clears) |
 | Loop the video · loop the range | R · Shift + R |
 | New bookmark | B |

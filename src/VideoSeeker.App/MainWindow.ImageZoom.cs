@@ -97,8 +97,8 @@ internal sealed class ZoomedImage(VideoSurface surface, MpvPlayer player, Func<I
 
 /// <summary>
 /// Ampliar la imagen del vídeo y moverse por ella (Mario, 8 de diciembre). Ctrl + rueda sobre la imagen amplía alrededor
-/// del cursor (×1,26 por muesca, como Ctrl + rueda en las barras) y alejando se para en la imagen entera; Ctrl + arrastrar
-/// o arrastrar con el botón central la mueven; Ctrl + 0, imagen entera; Ctrl + 1, tamaño real (un píxel del vídeo por
+/// del cursor (×1,26 por muesca, como Ctrl + rueda en las barras) y alejando se para en la imagen entera; también la rueda
+/// con el botón central pulsado. Ctrl + arrastrar o arrastrar con el botón central la mueven; Ctrl + 0, imagen entera; Ctrl + 1, tamaño real (un píxel del vídeo por
 /// píxel de la pantalla); Ctrl + «+» / «−», ampliar o alejar desde el centro. Con Ctrl pulsado el cursor es una lupa (o
 /// una mano, ampliada) y, si se mantiene, un rótulo junto a él dice qué hacen la rueda y el arrastre. El botón de abajo
 /// enseña el aumento (en ámbar, como la velocidad cambiada) y abre los tamaños habituales; el minimapa, arriba a la
@@ -175,6 +175,13 @@ public partial class MainWindow
         surface.HasImage = () => image.View.Known;
         surface.CanPan = () => image.CanPan;
         surface.Wheel += delta => OnZoomWheel(image, delta);
+        // Con el central pulsado, la rueda amplía sin Ctrl (y sin la espera de la rueda que viene de las barras: el botón
+        // ya está pulsado sobre la imagen).
+        surface.MiddleWheel += delta =>
+        {
+            if (surface.CursorPoint() is { } p)
+                ZoomImageWheel(image, delta, p.X, p.Y);
+        };
         surface.PanStarted += () =>
         {
             StopZoomAnimation();

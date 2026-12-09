@@ -73,6 +73,10 @@ public sealed partial class VideoSurface : IDisposable
     public event Action? PanEnded;
     // Pulsación de mover: con el izquierdo y Ctrl, o con el central. Dónde está ahora el ratón (pantalla).
     private bool _panPress, _panMiddle, _panning;
+    // En esta pulsación del central se giró la rueda: al soltarlo no es un clic (no pone la velocidad a 1×).
+    private bool _panWheelUsed;
+    /// <summary>Rueda con el botón central pulsado (Mario, 9 de diciembre): amplía la imagen, como Ctrl + rueda.</summary>
+    public event Action<int>? MiddleWheel;
     private (int X, int Y) _panStart, _panLast;
     public bool Panning => _panning;
     /// <summary>Botón lateral del ratón: true el de adelante, false el de atrás.</summary>
@@ -319,6 +323,11 @@ public sealed partial class VideoSurface : IDisposable
                     return 1;
                 case WM_XBUTTONUP:
                     return 1;
+                // Con el central pulsado (moviendo la imagen), la rueda amplía: no es la de la velocidad.
+                case WM_MOUSEWHEEL when surface._panPress && surface._panMiddle:
+                    surface._panWheelUsed = true;
+                    surface.MiddleWheel?.Invoke((short)((wParam >> 16) & 0xFFFF));
+                    return 0;
                 case WM_MOUSEWHEEL:
                     surface.Wheel?.Invoke((short)((wParam >> 16) & 0xFFFF));
                     return 0;
@@ -367,6 +376,7 @@ public sealed partial class VideoSurface : IDisposable
     {
         _panPress = true;
         _panMiddle = middle;
+        _panWheelUsed = false;
         _panning = false;
         _panStart = _panLast = ToScreen(hwnd, point);
         SetCapture(hwnd);
@@ -404,7 +414,7 @@ public sealed partial class VideoSurface : IDisposable
             PanEnded?.Invoke();
             RefreshCursor();
         }
-        else if (clicked && middle && !moved)
+        else if (clicked && middle && !moved && !_panWheelUsed)
             MiddleClicked?.Invoke();
     }
 
