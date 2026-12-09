@@ -676,7 +676,7 @@ public sealed class FolderThumbnails : IDisposable
                 }
                 else
                     run = null;
-                var time = image == null ? double.NaN : ReferenceEquals(image, farKeyframe) ? farTime
+                var time = image == null ? double.NaN : ReferenceEquals(image?.Pixels, farKeyframe?.Pixels) ? farTime
                     : double.IsNaN(decoder.LastTime) ? at : decoder.LastTime;
                 lock (_gate)
                     PeekLog.Add($"{Path.GetFileName(path)} {next}: punto {at:0.0} s -> {(image == null ? "nada" : $"{time:0.0} s")} ({how}) en {frameClock.ElapsedMilliseconds} ms");
