@@ -263,6 +263,13 @@ public sealed class InspectionEngine : IDisposable
     /// <summary>Los decodificadores están abiertos (no lo estarán nunca si FFmpeg no abre el archivo, o en AVI).</summary>
     public bool Ready => _filler != null;
 
+    /// <summary>La imagen ampliada con la que se pinta (null: siempre entera). Llamar a <see cref="Refresh"/> al cambiarla.</summary>
+    public ImageView? View
+    {
+        get => _renderer.View;
+        set => _renderer.View = value;
+    }
+
     /// <summary>Vuelve a pintar el frame mostrado (por ejemplo, tras cambiar el tamaño de la ventana).</summary>
     public void Refresh()
     {

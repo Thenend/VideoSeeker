@@ -434,6 +434,18 @@
             <!-- Solo en pantalla completa: fijar los controles o dejar que se escondan (Tab). -->
             <Button DockPanel.Dock="Right" x:Name="PinButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
                     Content="&#xE718;" Visibility="Collapsed" Click="OnPinClick" />
+            <!-- Ampliar la imagen (MainWindow.ImageZoom.cs): la lupa o, ampliada, el aumento en ámbar, como la velocidad
+                 cambiada. Ancho fijo para que no baile. Clic: menú; rueda: ampliar; botón central: imagen entera. -->
+            <Button DockPanel.Dock="Right" x:Name="ImageZoomButton" Style="{StaticResource ToolButton}" Width="56" Padding="4,4"
+                    ToolTip="{l:Tr ImageZoomTip}" Click="OnImageZoomButtonClick" MouseWheel="OnImageZoomButtonWheel"
+                    PreviewMouseDown="OnImageZoomButtonMiddle">
+                <Grid>
+                    <TextBlock x:Name="ImageZoomGlyph" FontFamily="{StaticResource Icons}" FontSize="15" Text="&#xE71E;"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ImageZoomText" FontFamily="Consolas" FontSize="13" Visibility="Collapsed"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </Button>
             <Button DockPanel.Dock="Right" x:Name="SettingsButton" Style="{StaticResource ToolButton}" FontFamily="{StaticResource Icons}"
                     Content="&#xE713;" ToolTip="{l:Tr SettingsTip}" Click="OnSettingsClick" />
             <Button DockPanel.Dock="Right" x:Name="TracksButton" Style="{StaticResource ToolButton}" IsEnabled="False"
@@ -661,6 +673,32 @@
                         <Button x:Name="ClipPopupSecond" Style="{StaticResource DarkButton}" Content="{l:Tr Open}" Margin="8,0,0,0" Click="OnClipOpenClick" />
                     </StackPanel>
                 </StackPanel>
+            </Border>
+        </Popup>
+
+        <!-- Imagen ampliada: el minimapa arriba a la derecha de la imagen (toda la imagen con el recuadro de lo que se ve;
+             pinchar o arrastrar en él mueve la vista) y el rótulo junto al cursor al mantener Ctrl. -->
+        <Popup x:Name="MinimapPopup" AllowsTransparency="True" StaysOpen="True" Placement="Relative"
+               PlacementTarget="{Binding ElementName=VideoArea}">
+            <Border x:Name="MinimapBox" Background="#E0101215" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    CornerRadius="4" Padding="3" Cursor="Hand">
+                <StackPanel>
+                    <Grid x:Name="MinimapFrame" Width="200" Height="113" Background="#0E0F12" ClipToBounds="True">
+                        <Image x:Name="MinimapImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Canvas>
+                            <Rectangle x:Name="MinimapView" Stroke="#F0B429" StrokeThickness="1.5" Fill="#20F0B429" />
+                        </Canvas>
+                    </Grid>
+                    <TextBlock x:Name="MinimapText" Foreground="#F0B429" FontFamily="Consolas" FontSize="12"
+                               HorizontalAlignment="Right" Margin="0,2,2,0" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="ZoomHintPopup" AllowsTransparency="True" StaysOpen="True" Placement="Relative" IsHitTestVisible="False"
+               PlacementTarget="{Binding ElementName=VideoArea}">
+            <Border Background="#E0101215" CornerRadius="4" Padding="8,4" IsHitTestVisible="False">
+                <TextBlock x:Name="ZoomHintText" Foreground="{StaticResource Fg}" FontSize="12.5" />
             </Border>
         </Popup>
 

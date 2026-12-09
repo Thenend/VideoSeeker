@@ -31,6 +31,12 @@ public sealed class SpanishStrings : Strings
     public override string CurrentBookmarkTip => "Bookmark en el que se está ([ / ] anterior / siguiente, 1–9 y 0 para ir a los diez primeros)";
     public override string BookmarksButtonTip => "Panel de bookmarks (Ctrl + B) · añadir: B";
     public override string FullscreenTip => "Pantalla completa (F)";
+    public override string ImageZoomTip => "Ampliar la imagen: Ctrl + rueda sobre ella · mover: Ctrl + arrastrar o botón central · rueda aquí: ampliar · botón central: entera";
+    public override string ImageFit => "Ver la imagen entera";
+    public override string ImageRealSize => "Tamaño real (100\u00A0%)";
+    public override string ZoomPercent(int percent) => $"{percent}\u00A0%";
+    public override string ImageZoomHint => "Rueda: ampliar · Arrastrar: mover";
+    public override string ImageZoomHintFit => "Rueda: ampliar";
     public override string SettingsTip => "Ajustes (Ctrl + ,)";
     public override string TracksTip => "Audio y subtítulos (A / S)";
     public override string VolumeTip => "Volumen";

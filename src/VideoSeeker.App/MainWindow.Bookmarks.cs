@@ -855,6 +855,7 @@ public partial class MainWindow
         AddBookmarkMenuItems(menu, _nav.CurrentTime);
         menu.Items.Add(new Separator());
         AddZoomSectionItem(menu, _nav.CurrentTime);
+        AddImageFitItem(menu);
         if ((ZoneBookmark ?? RegionAtPosition()) is { } region)
             AddThumbnailItems(menu, region, region.Name);
         // La miniatura del vídeo en el explorador de carpetas.

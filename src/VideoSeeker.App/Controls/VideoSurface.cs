@@ -12,6 +12,8 @@ namespace VideoSeeker.App.Controls;
 /// mpv deja pasar el ratón (input-cursor-passthrough), por eso los clics llegan aquí.
 /// Un clic sin mover el ratón es Clicked; arrastrar en horizontal genera Drag* (scrubbing), con cualquiera de
 /// los dos botones. Con el derecho, además, se marca un tramo (Mark*) desde el frame en que se pulsó.
+/// Imagen ampliada: Ctrl + arrastrar con el izquierdo o arrastrar con el central la mueven (Pan*); Ctrl + clic no hace
+/// nada y un clic con el central sin moverlo es MiddleClicked. Con Ctrl pulsado, el cursor dice qué hará la rueda.
 /// </summary>
 public sealed partial class VideoSurface : IDisposable
 {
@@ -20,12 +22,13 @@ public sealed partial class VideoSurface : IDisposable
     private const int WS_CHILD = 0x40000000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000;
     private const int WM_SETCURSOR = 0x0020, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202,
         WM_LBUTTONDBLCLK = 0x0203, WM_RBUTTONDOWN = 0x0204, WM_RBUTTONUP = 0x0205, WM_RBUTTONDBLCLK = 0x0206, WM_MOUSEWHEEL = 0x020A, WM_MBUTTONDOWN = 0x0207, WM_MBUTTONDBLCLK = 0x0209,
-        WM_CAPTURECHANGED = 0x0215, WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C, WM_XBUTTONDBLCLK = 0x020D;
+        WM_MBUTTONUP = 0x0208, WM_CAPTURECHANGED = 0x0215, WM_XBUTTONDOWN = 0x020B, WM_XBUTTONUP = 0x020C, WM_XBUTTONDBLCLK = 0x020D;
     // Píxeles que hay que mover antes de que una pulsación cuente como arrastre y no como clic.
     private const int DragThreshold = 4;
     private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040, SWP_HIDEWINDOW = 0x0080;
     private const int BLACK_BRUSH = 4, IDC_ARROW = 32512;
     private const int SM_CXDOUBLECLK = 36, SM_CYDOUBLECLK = 37;
+    private const int MK_CONTROL = 0x0008, VK_CONTROL = 0x11, HTCLIENT = 1;
 
     // El delegado debe vivir mientras exista la clase de ventana registrada.
     private static readonly WndProcDelegate WndProcKeepAlive = StaticWndProc;
@@ -55,8 +58,23 @@ public sealed partial class VideoSurface : IDisposable
     public event Action? RightClicked;
     /// <summary>Rueda del ratón sobre la imagen (positivo hacia arriba, 120 por muesca).</summary>
     public event Action<int>? Wheel;
-    /// <summary>Clic con el botón central (la rueda) sobre la imagen.</summary>
+    /// <summary>Clic con el botón central (la rueda) sobre la imagen, sin moverlo (al soltarlo).</summary>
     public event Action? MiddleClicked;
+
+    // ---- Mover la imagen ampliada ----
+
+    /// <summary>Hay imagen ampliada que mover (si no, Ctrl + arrastrar y el central no hacen nada).</summary>
+    public Func<bool>? CanPan { get; set; }
+    /// <summary>Hay vídeo: con Ctrl pulsado, el cursor es la lupa o la mano.</summary>
+    public Func<bool>? HasImage { get; set; }
+    public event Action? PanStarted;
+    /// <summary>Lo que se ha movido el ratón desde el aviso anterior, en píxeles físicos.</summary>
+    public event Action<int, int>? PanMoved;
+    public event Action? PanEnded;
+    // Pulsación de mover: con el izquierdo y Ctrl, o con el central. Dónde está ahora el ratón (pantalla).
+    private bool _panPress, _panMiddle, _panning;
+    private (int X, int Y) _panStart, _panLast;
+    public bool Panning => _panning;
     /// <summary>Botón lateral del ratón: true el de adelante, false el de atrás.</summary>
     public event Action<bool>? SideButton;
 
@@ -215,6 +233,26 @@ public sealed partial class VideoSurface : IDisposable
         {
             switch (msg)
             {
+                // Ctrl + izquierdo: mover la imagen (también si llega como doble clic: Ctrl + doble clic no es pantalla completa).
+                case WM_LBUTTONDOWN or WM_LBUTTONDBLCLK when surface._press == null && !surface._panPress && (wParam & MK_CONTROL) != 0:
+                    surface._lastClick = null;
+                    surface.BeginPan(hwnd, PointFrom(lParam), middle: false);
+                    return 0;
+                case WM_MBUTTONDOWN or WM_MBUTTONDBLCLK when surface._press == null && !surface._panPress:
+                    surface._lastClick = null;
+                    surface.BeginPan(hwnd, PointFrom(lParam), middle: true);
+                    return 0;
+                case WM_MOUSEMOVE when surface._panPress:
+                    surface.OnPanMove(ToScreen(hwnd, PointFrom(lParam)));
+                    return 0;
+                case WM_LBUTTONUP when surface._panPress && !surface._panMiddle:
+                case WM_MBUTTONUP when surface._panPress && surface._panMiddle:
+                    surface.EndPan(clicked: true);
+                    ReleaseCapture();
+                    return 0;
+                case WM_CAPTURECHANGED when surface._panPress:
+                    surface.EndPan(clicked: false);
+                    return 0;
                 case WM_LBUTTONDOWN when surface._press == null && surface.IsSecondClick(ToScreen(hwnd, PointFrom(lParam))):
                     surface.OnDoubleClick(hwnd, PointFrom(lParam));
                     return 0;
@@ -272,8 +310,7 @@ public sealed partial class VideoSurface : IDisposable
                 case WM_LBUTTONDBLCLK:
                     surface.OnDoubleClick(hwnd, PointFrom(lParam));
                     return 0;
-                case WM_MBUTTONDOWN or WM_MBUTTONDBLCLK:
-                    surface.MiddleClicked?.Invoke();
+                case WM_MBUTTONDOWN or WM_MBUTTONDBLCLK or WM_MBUTTONUP:
                     return 0;
                 // Pulsados seguidos llegan como doble clic: cada uno cuenta. Al soltar se devuelve TRUE para que
                 // Windows no lo repita como WM_APPCOMMAND.
@@ -287,6 +324,9 @@ public sealed partial class VideoSurface : IDisposable
                     return 0;
                 case WM_SETCURSOR when surface._dragging || surface._cursorHidden:
                     SetCursor(0);
+                    return 1;
+                case WM_SETCURSOR when (lParam & 0xFFFF) == HTCLIENT && surface.ZoomCursor() is var cursor && cursor != 0:
+                    SetCursor(cursor);
                     return 1;
             }
         }
@@ -321,6 +361,94 @@ public sealed partial class VideoSurface : IDisposable
         _dragDx += dx;
         SetCursorPos(press.X, press.Y);
         DragMoved?.Invoke(_dragDx);
+    }
+
+    private void BeginPan(nint hwnd, (int X, int Y) point, bool middle)
+    {
+        _panPress = true;
+        _panMiddle = middle;
+        _panning = false;
+        _panStart = _panLast = ToScreen(hwnd, point);
+        SetCapture(hwnd);
+    }
+
+    // Se mueve con el ratón, sin esconderlo ni devolverlo a su sitio (la imagen tiene bordes: el ratón no se acaba).
+    private void OnPanMove((int X, int Y) point)
+    {
+        if (!_panning)
+        {
+            if (Math.Abs(point.X - _panStart.X) < DragThreshold && Math.Abs(point.Y - _panStart.Y) < DragThreshold)
+                return;
+            if (CanPan?.Invoke() != true)
+                return;
+            _panning = true;
+            _panLast = _panStart;
+            SetCursor(ZoomCursor());
+            PanStarted?.Invoke();
+        }
+        var (dx, dy) = (point.X - _panLast.X, point.Y - _panLast.Y);
+        _panLast = point;
+        if (dx != 0 || dy != 0)
+            PanMoved?.Invoke(dx, dy);
+    }
+
+    private void EndPan(bool clicked)
+    {
+        if (!_panPress)
+            return;
+        var (wasPanning, middle) = (_panning, _panMiddle);
+        var moved = Math.Abs(_panLast.X - _panStart.X) >= DragThreshold || Math.Abs(_panLast.Y - _panStart.Y) >= DragThreshold;
+        _panPress = _panning = _panMiddle = false;
+        if (wasPanning)
+        {
+            PanEnded?.Invoke();
+            RefreshCursor();
+        }
+        else if (clicked && middle && !moved)
+            MiddleClicked?.Invoke();
+    }
+
+    /// <summary>El cursor de la imagen ampliada que toca ahora (0: el de siempre).</summary>
+    private nint ZoomCursor()
+    {
+        if (_panning)
+            return ImageCursors.Get(ImageCursor.Grabbing, Handle);
+        if (_press != null || GetKeyState(VK_CONTROL) >= 0 || HasImage?.Invoke() != true)
+            return 0;
+        return ImageCursors.Get(CanPan?.Invoke() == true ? ImageCursor.Grab : ImageCursor.ZoomIn, Handle);
+    }
+
+    /// <summary>
+    /// Vuelve a poner el cursor si está sobre la imagen (al pulsar o soltar Ctrl, o al ampliar: Windows solo lo pide al
+    /// mover el ratón).
+    /// </summary>
+    public void RefreshCursor()
+    {
+        if (Handle == 0 || _cursorHidden || _dragging || !GetCursorPos(out var p))
+            return;
+        var under = WindowFromPoint(p);
+        if (under != Handle && !IsChild(Handle, under))
+            return;
+        var cursor = ZoomCursor();
+        SetCursor(cursor != 0 ? cursor : LoadCursorW(0, IDC_ARROW));
+    }
+
+    /// <summary>Dónde está el ratón, en píxeles físicos desde la esquina de la imagen; null si no hay ventana.</summary>
+    public (int X, int Y)? CursorPoint()
+    {
+        if (Handle == 0 || !GetCursorPos(out var p))
+            return null;
+        ScreenToClient(Handle, ref p);
+        return (p.X, p.Y);
+    }
+
+    /// <summary>El ratón está sobre la imagen (y no tapado por otra ventana).</summary>
+    public bool CursorOver()
+    {
+        if (Handle == 0 || !_lastPlacement.Visible || !GetCursorPos(out var p))
+            return false;
+        var under = WindowFromPoint(p);
+        return under == Handle || IsChild(Handle, under);
     }
 
     private void OnDoubleClick(nint hwnd, (int X, int Y) point)
@@ -438,6 +566,24 @@ public sealed partial class VideoSurface : IDisposable
 
     [LibraryImport("user32.dll")]
     private static partial int GetMessageTime();
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetKeyState(int key);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out POINT point);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ScreenToClient(nint hwnd, ref POINT point);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromPoint(POINT point);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsChild(nint parent, nint hwnd);
 
     [LibraryImport("user32.dll")]
     private static partial uint GetDoubleClickTime();

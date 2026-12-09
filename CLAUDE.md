@@ -34,6 +34,7 @@ Pruebas por parte:
 | Pantalla completa (entrar y salir, desde maximizada y normal) | `pantalla` |
 | Comparar dos vídeos (segundo vídeo, candado, sincronización) | `comparar` |
 | Explorador de carpetas (tira, miniaturas, orden, Ctrl + Re Pág / Av Pág) | `carpeta` |
+| Imagen ampliada (Ctrl + rueda, mover, botón de zoom, minimapa, recorte igual al de mpv) | `ampliar` |
 
 Textos nuevos o cambiados: además de la rápida en español, la rápida en los otros idiomas, `pwsh scripts/selftest.ps1 -Idioma de` (y `en`, `fr`, `it`, `pt-BR`; el alemán y el francés son los más largos), para ver que caben. Las demás pruebas van siempre en español.
 

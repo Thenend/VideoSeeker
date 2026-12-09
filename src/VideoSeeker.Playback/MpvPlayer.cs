@@ -164,6 +164,57 @@ public sealed class MpvPlayer : IDisposable
     /// <summary>Frames que se saltó al reproducir (por ir con retraso) desde que se abrió el archivo: para las autopruebas.</summary>
     public long DroppedFrames => (long)((_mpv.GetDouble("frame-drop-count") ?? 0) + (_mpv.GetDouble("decoder-frame-drop-count") ?? 0));
 
+    /// <summary>
+    /// Tamaño del vídeo como lo usa mpv para encajarlo (video-params): ancho y alto en píxeles y en pantalla (distintos si
+    /// los píxeles no son cuadrados). Null si aún no se sabe.
+    /// </summary>
+    public (int W, int H, int DisplayW, int DisplayH)? VideoSize()
+    {
+        if (_mpv.GetDouble("video-params/w") is not { } w || _mpv.GetDouble("video-params/h") is not { } h || w < 1 || h < 1)
+            return null;
+        var dw = _mpv.GetDouble("video-params/dw") ?? w;
+        var dh = _mpv.GetDouble("video-params/dh") ?? h;
+        return ((int)w, (int)h, (int)dw, (int)dh);
+    }
+
+    /// <summary>Una propiedad numérica de mpv (para las autopruebas); null si no la tiene.</summary>
+    public double? GetNumber(string name) => _mpv.GetDouble(name);
+
+    // Lo que tenía mpv antes de ampliar la imagen, para volver a ello (null: aún no se ha cambiado).
+    private (string Scale, string Cscale, string Sigmoid)? _defaultScalers;
+    private int _scalerMode;
+
+    /// <summary>Imagen ampliada: zoom (log2 del aumento sobre la imagen entera) y desplazamiento, como video-zoom y video-pan.</summary>
+    public void SetZoom(string zoom, string panX, string panY)
+    {
+        _mpv.SetProperty("video-zoom", zoom);
+        _mpv.SetProperty("video-pan-x", panX);
+        _mpv.SetProperty("video-pan-y", panY);
+    }
+
+    /// <summary>
+    /// Cómo se amplía la imagen: 0 = lo de siempre, 1 = bicúbico (Catmull-Rom, igual que el motor en pausa), 2 = cada píxel
+    /// un cuadrado nítido (vecino más cercano; la croma, bilineal).
+    /// </summary>
+    public void SetScalerMode(int mode)
+    {
+        if (mode == _scalerMode)
+            return;
+        _defaultScalers ??= (_mpv.GetString("scale") ?? "lanczos", _mpv.GetString("cscale") ?? "lanczos",
+            _mpv.GetString("sigmoid-upscaling") ?? "yes");
+        var d = _defaultScalers.Value;
+        var (scale, cscale, sigmoid) = mode switch
+        {
+            1 => ("catmull_rom", "catmull_rom", "no"),
+            2 => ("nearest", "bilinear", "no"),
+            _ => (d.Scale, d.Cscale, d.Sigmoid),
+        };
+        _mpv.SetProperty("scale", scale);
+        _mpv.SetProperty("cscale", cscale);
+        _mpv.SetProperty("sigmoid-upscaling", sigmoid);
+        _scalerMode = mode;
+    }
+
     public void TogglePause() => _mpv.Command("cycle", "pause");
     public void SetPause(bool paused) => _mpv.SetProperty("pause", paused ? "yes" : "no");
     public void SetSpeed(double speed) => _mpv.SetProperty("speed", speed.ToString("0.###", CultureInfo.InvariantCulture));

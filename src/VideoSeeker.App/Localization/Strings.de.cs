@@ -31,6 +31,12 @@ public sealed class GermanStrings : Strings
     public override string CurrentBookmarkTip => "Aktuelles Lesezeichen ([ / ] vorheriges / nächstes, 1–9 und 0 springen zu den ersten zehn)";
     public override string BookmarksButtonTip => "Lesezeichenbereich (Strg + B) · hinzufügen: B";
     public override string FullscreenTip => "Vollbild (F)";
+    public override string ImageZoomTip => "Bild vergrößern: Strg + Mausrad darüber · verschieben: Strg + ziehen oder mittlere Taste · Mausrad hier: vergrößern · mittlere Taste: ganzes Bild";
+    public override string ImageFit => "Ganzes Bild zeigen";
+    public override string ImageRealSize => "Originalgröße (100\u00A0%)";
+    public override string ZoomPercent(int percent) => $"{percent}\u00A0%";
+    public override string ImageZoomHint => "Mausrad: vergrößern · Ziehen: verschieben";
+    public override string ImageZoomHintFit => "Mausrad: vergrößern";
     public override string SettingsTip => "Einstellungen (Strg + ,)";
     public override string TracksTip => "Audio und Untertitel (A / S)";
     public override string VolumeTip => "Lautstärke";

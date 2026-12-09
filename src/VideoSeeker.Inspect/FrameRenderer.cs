@@ -46,6 +46,9 @@ public sealed partial class FrameRenderer : IDisposable
 
     public bool Visible { get; private set; }
 
+    /// <summary>La imagen ampliada (qué parte del frame y dónde); null o sin tamaño, la imagen entera centrada.</summary>
+    public ImageView? View { get; set; }
+
     public FrameRenderer(GpuDevice gpu, nint parentHwnd)
     {
         _gpu = gpu;
@@ -85,14 +88,28 @@ public sealed partial class FrameRenderer : IDisposable
     public void Render(CachedFrame frame)
     {
         UpdateSize();
-        var parameters = BuildParams(frame);
+        var viewport = LetterboxViewport(frame.DisplayAspect);
+        var uvRect = new Vector4(0, 0, 1, 1);
+        var filter = ViewFilter.Default;
+        if (View is { } view && view.Rects(_width, _height) is { } rects)
+        {
+            var (dst, src) = rects;
+            // Las cuentas de la vista van en píxeles del vídeo de mpv; el frame puede tener uno menos (los impares se
+            // recortan a par).
+            double kx = view.VideoWidth / (double)frame.Width, ky = view.VideoHeight / (double)frame.Height;
+            viewport = new Viewport((float)dst.X0, (float)dst.Y0, (float)dst.Width, (float)dst.Height);
+            uvRect = new Vector4((float)(src.X0 * kx), (float)(src.Y0 * ky), (float)(src.Width * kx), (float)(src.Height * ky));
+            filter = view.Filter;
+        }
+        var parameters = BuildParams(frame, uvRect, filter);
         var ctx = _gpu.Context;
         ctx.UpdateSubresource(in parameters, _constants);
         ctx.OMSetRenderTargets(_target!);
         ctx.ClearRenderTargetView(_target!, new Color4(0, 0, 0, 1));
-        ctx.RSSetViewport(LetterboxViewport(frame.DisplayAspect));
+        ctx.RSSetViewport(viewport);
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         ctx.VSSetShader(_vertexShader);
+        ctx.VSSetConstantBuffer(0, _constants);
         ctx.PSSetShader(_pixelShader);
         ctx.PSSetSampler(0, _sampler);
         ctx.PSSetConstantBuffer(0, _constants);
@@ -131,13 +148,15 @@ public sealed partial class FrameRenderer : IDisposable
     {
         var height = Math.Max(2, (int)Math.Round(width / frame.DisplayAspect / 2) * 2);
         EnsureThumbTargets(width, height);
-        var parameters = BuildParams(frame);
+        // Las miniaturas, siempre de la imagen entera.
+        var parameters = BuildParams(frame, new Vector4(0, 0, 1, 1), ViewFilter.Default);
         var ctx = _gpu.Context;
         ctx.UpdateSubresource(in parameters, _constants);
         ctx.OMSetRenderTargets(_thumbTarget!);
         ctx.RSSetViewport(new Viewport(0, 0, width * ThumbScale, height * ThumbScale));
         ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
         ctx.VSSetShader(_vertexShader);
+        ctx.VSSetConstantBuffer(0, _constants);
         ctx.PSSetShader(_pixelShader);
         ctx.PSSetSampler(0, _sampler);
         ctx.PSSetConstantBuffer(0, _constants);
@@ -237,10 +256,12 @@ public sealed partial class FrameRenderer : IDisposable
         return new Viewport((float)Math.Round((_width - w) / 2), (float)Math.Round((_height - h) / 2), (float)Math.Round(w), (float)Math.Round(h));
     }
 
-    private static Params BuildParams(CachedFrame frame)
+    private static Params BuildParams(CachedFrame frame, Vector4 uvRect, ViewFilter filter)
     {
+        var lumaSize = new Vector2(frame.Width, frame.Height);
+        var shaderFilter = filter switch { ViewFilter.Smooth => 1, ViewFilter.Pixels => 2, _ => 0 };
         if (frame.Layout == FrameLayout.Bgra)
-            return new Params { Layout = 1 };
+            return new Params { Layout = 1, Filter = shaderFilter, UvRect = uvRect, LumaSize = lumaSize, ChromaSize = lumaSize };
 
         var c = frame.Color;
         var (kr, kb) = c.Matrix switch
@@ -272,6 +293,10 @@ public sealed partial class FrameRenderer : IDisposable
             Layout = 0,
             Transfer = (int)c.Transfer,
             Peak = 1000f / 203,
+            Filter = shaderFilter,
+            UvRect = uvRect,
+            LumaSize = lumaSize,
+            ChromaSize = new Vector2(frame.Width / 2f, frame.Height / 2f),
         };
     }
 
@@ -280,7 +305,10 @@ public sealed partial class FrameRenderer : IDisposable
     {
         public Vector4 RowR, RowG, RowB;
         public int Layout, Transfer;
-        public float Peak, Pad;
+        public float Peak;
+        public int Filter;
+        public Vector4 UvRect;
+        public Vector2 LumaSize, ChromaSize;
     }
 
     private static void RegisterClassOnce()

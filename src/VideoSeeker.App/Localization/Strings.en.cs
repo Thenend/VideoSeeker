@@ -31,6 +31,12 @@ public sealed class EnglishStrings : Strings
     public override string CurrentBookmarkTip => "Current bookmark ([ / ] previous / next, 1–9 and 0 jump to the first ten)";
     public override string BookmarksButtonTip => "Bookmarks panel (Ctrl + B) · add: B";
     public override string FullscreenTip => "Full screen (F)";
+    public override string ImageZoomTip => "Zoom the image: Ctrl + wheel over it · pan: Ctrl + drag or middle button · wheel here: zoom · middle button: whole image";
+    public override string ImageFit => "Show whole image";
+    public override string ImageRealSize => "Actual size (100%)";
+    public override string ZoomPercent(int percent) => $"{percent}%";
+    public override string ImageZoomHint => "Wheel: zoom · Drag: pan";
+    public override string ImageZoomHintFit => "Wheel: zoom";
     public override string SettingsTip => "Settings (Ctrl + ,)";
     public override string TracksTip => "Audio and subtitles (A / S)";
     public override string VolumeTip => "Volume";

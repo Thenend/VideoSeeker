@@ -31,6 +31,12 @@ public sealed class ItalianStrings : Strings
     public override string CurrentBookmarkTip => "Segnalibro attuale ([ / ] precedente / successivo, 1–9 e 0 per andare ai primi dieci)";
     public override string BookmarksButtonTip => "Pannello dei segnalibri (Ctrl + B) · aggiungi: B";
     public override string FullscreenTip => "Schermo intero (F)";
+    public override string ImageZoomTip => "Ingrandisci l'immagine: Ctrl + rotellina sopra · sposta: Ctrl + trascina o tasto centrale · rotellina qui: ingrandisci · tasto centrale: immagine intera";
+    public override string ImageFit => "Vedi l'immagine intera";
+    public override string ImageRealSize => "Dimensioni reali (100%)";
+    public override string ZoomPercent(int percent) => $"{percent}%";
+    public override string ImageZoomHint => "Rotellina: ingrandisci · Trascina: sposta";
+    public override string ImageZoomHintFit => "Rotellina: ingrandisci";
     public override string SettingsTip => "Impostazioni (Ctrl + ,)";
     public override string TracksTip => "Audio e sottotitoli (A / S)";
     public override string VolumeTip => "Volume";

@@ -56,6 +56,18 @@ public abstract class Strings
     public abstract string BookmarksButtonTip { get; }
     /// <summary>Pantalla completa (F)</summary>
     public abstract string FullscreenTip { get; }
+    /// <summary>Ampliar la imagen: Ctrl + rueda sobre ella · mover: Ctrl + arrastrar o botón central · rueda aquí: ampliar · botón central: entera</summary>
+    public abstract string ImageZoomTip { get; }
+    /// <summary>Ver la imagen entera</summary>
+    public abstract string ImageFit { get; }
+    /// <summary>Tamaño real (100 %)</summary>
+    public abstract string ImageRealSize { get; }
+    /// <summary>400 % (aumento de la imagen)</summary>
+    public abstract string ZoomPercent(int percent);
+    /// <summary>Rueda: ampliar · Arrastrar: mover (al mantener Ctrl sobre la imagen ampliada)</summary>
+    public abstract string ImageZoomHint { get; }
+    /// <summary>Rueda: ampliar (al mantener Ctrl sobre la imagen entera)</summary>
+    public abstract string ImageZoomHintFit { get; }
     /// <summary>Ajustes (Ctrl + ,)</summary>
     public abstract string SettingsTip { get; }
     /// <summary>Audio y subtítulos (A / S)</summary>

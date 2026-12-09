@@ -117,7 +117,9 @@ public partial class MainWindow : Window
         _surface.DragStarted += OnSurfaceDragStarted;
         _surface.DragEnded += OnSurfaceDragEnded;
         _surface.DragMoved += OnSurfaceDragMoved;
-        _surface.Resized += () => _engine?.Refresh();
+        // La imagen ampliada (MainWindow.ImageZoom.cs) se ajusta al nuevo tamaño y el motor vuelve a pintar.
+        _imageA = new ZoomedImage(_surface, _player, () => _engine, VideoArea);
+        _surface.Resized += () => OnZoomResized(_imageA);
         _surface.Wheel += OnVideoWheel;
         _surface.MiddleClicked += ResetRate;
         // Arrastrando (sobre la imagen o en las barras), pulsar el botón derecho marca un tramo desde el frame que
@@ -129,6 +131,7 @@ public partial class MainWindow : Window
         Zoom.MarkStarted += BeginMark;
         Zoom.MarkEnded += EndMark;
         InitCompare();
+        InitImageZoom();
 
         Seek.SeekRequested += OnTimelineSeek;
         Seek.WheelSeekRequested += (notches, modifiers) => SeekRelativeWithCompare(notches * SeekStep(modifiers));
@@ -402,6 +405,7 @@ public partial class MainWindow : Window
             await _ffmpegReady;
             _engine = new InspectionEngine(_surface.Handle, _store.Settings.FrameCacheMegabytes * 1024L * 1024);
             _engine.CacheChanged += () => _cacheDirty = true;
+            _engine.View = _imageA.View;
             _nav.AttachEngine(_engine, _currentPath);
             if (_frameIndex != null)
                 _engine.SetKeyframes(_frameIndex.Keyframes);
@@ -430,6 +434,8 @@ public partial class MainWindow : Window
                 _ = RunCompareSelfTest();
             if (FolderSelfTestEnabled)
                 _ = RunFolderSelfTest();
+            if (ImageZoomSelfTestEnabled)
+                _ = RunImageZoomSelfTest();
             // VIDEOSEEKER_SELFTEST=arranque: cierra al poco del primer frame (para medir el arranque y el cierre).
             if (Environment.GetEnvironmentVariable("VIDEOSEEKER_SELFTEST") == "arranque")
                 _ = Task.Delay(int.TryParse(Environment.GetEnvironmentVariable("VIDEOSEEKER_WAIT"), out var wait) ? wait : 1500).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
@@ -510,6 +516,8 @@ public partial class MainWindow : Window
         // vídeo lo dejaba en pausa aunque se estuviera reproduciendo.
         var play = !keepPause || _nav.Playing;
         _nav.OnFileOpening(path, play);
+        // Otro vídeo: la imagen entera (mpv lo empieza a pintar ya así).
+        ResetImageZoom();
         _player.Load(path, start, play);
         // Ya abierto antes: con su fps y su duración de entonces, las barras pasan a este vídeo de una vez (sus
         // bookmarks, la zona y la posición), sin esperar a que mpv lo cargue. Lo que diga mpv luego es lo mismo.
@@ -1312,6 +1320,12 @@ public partial class MainWindow : Window
             return;
         // Comparando: el candado, mover solo B y, con B activo y sueltos, las teclas de moverse van a B.
         if (HandleCompareKey(key, e))
+        {
+            e.Handled = true;
+            return;
+        }
+        // Ctrl + 0 / 1 / «+» / «−»: la imagen ampliada.
+        if (HandleImageZoomKey(key))
         {
             e.Handled = true;
             return;

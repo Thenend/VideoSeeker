@@ -182,6 +182,8 @@ public partial class MainWindow
                 SetCompareActive(true);
                 ShowVideoMenu();
             };
+            // Su imagen se amplía con la de A (MainWindow.ImageZoom.cs).
+            AttachImageZoomB(pane);
             // La memoria de la caché de frames, mitad para cada uno (el ajuste no cambia).
             if (_engine != null)
                 _engine.CacheShare = 2;
@@ -195,6 +197,7 @@ public partial class MainWindow
         var same = string.Equals(Path.GetFullPath(path), Path.GetFullPath(_currentPath), StringComparison.OrdinalIgnoreCase);
         UpdateCompareUi();
         _compareOpenedAt = Environment.TickCount64;
+        ResetImageZoomB();
         await _compare.OpenAsync(path, start, _engine, _store.Settings.FrameCacheMegabytes * 1024L * 1024, same ? _frameIndex : null);
         UpdateCompareUi();
         // La primera vez que se compara: cómo se ponen a ir juntos (y el botón late).
@@ -218,6 +221,7 @@ public partial class MainWindow
         _nav.PositionShown -= OnComparePositionA;
         _player.MuteChanged -= OnCompareAMuteChangedAsync;
         _compare = null;
+        ResetImageZoomB();
         _compareActiveB = false;
         // Si sonaba B, vuelve a sonar A.
         if (_aMutedForB)

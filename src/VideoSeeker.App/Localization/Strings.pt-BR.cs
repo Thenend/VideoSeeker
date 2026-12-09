@@ -31,6 +31,12 @@ public sealed class PortugueseBrazilStrings : Strings
     public override string CurrentBookmarkTip => "Marcador atual ([ / ] anterior / próximo, 1–9 e 0 para ir aos dez primeiros)";
     public override string BookmarksButtonTip => "Painel de marcadores (Ctrl + B) · adicionar: B";
     public override string FullscreenTip => "Tela cheia (F)";
+    public override string ImageZoomTip => "Ampliar a imagem: Ctrl + roda sobre ela · mover: Ctrl + arrastar ou botão do meio · roda aqui: ampliar · botão do meio: imagem inteira";
+    public override string ImageFit => "Ver a imagem inteira";
+    public override string ImageRealSize => "Tamanho real (100%)";
+    public override string ZoomPercent(int percent) => $"{percent}%";
+    public override string ImageZoomHint => "Roda: ampliar · Arrastar: mover";
+    public override string ImageZoomHintFit => "Roda: ampliar";
     public override string SettingsTip => "Configurações (Ctrl + ,)";
     public override string TracksTip => "Áudio e legendas (A / S)";
     public override string VolumeTip => "Volume";

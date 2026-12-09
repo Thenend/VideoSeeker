@@ -31,6 +31,12 @@ public sealed class FrenchStrings : Strings
     public override string CurrentBookmarkTip => "Signet actuel ([ / ] précédent / suivant, 1–9 et 0 pour aller aux dix premiers)";
     public override string BookmarksButtonTip => "Panneau des signets (Ctrl + B) · ajouter : B";
     public override string FullscreenTip => "Plein écran (F)";
+    public override string ImageZoomTip => "Agrandir l'image : Ctrl + molette dessus · déplacer : Ctrl + glisser ou bouton central · molette ici : agrandir · bouton central : image entière";
+    public override string ImageFit => "Voir l'image entière";
+    public override string ImageRealSize => "Taille réelle (100\u00A0%)";
+    public override string ZoomPercent(int percent) => $"{percent}\u00A0%";
+    public override string ImageZoomHint => "Molette : agrandir · Glisser : déplacer";
+    public override string ImageZoomHintFit => "Molette : agrandir";
     public override string SettingsTip => "Paramètres (Ctrl + ,)";
     public override string TracksTip => "Audio et sous-titres (A / S)";
     public override string VolumeTip => "Volume";
