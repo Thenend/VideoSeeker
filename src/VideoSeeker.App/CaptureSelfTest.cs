@@ -72,6 +72,8 @@ public partial class MainWindow
     ];
     private const double CaptureShotLength = 6;
     private const int CaptureComparedShot = 5; // el de la mariposa (165 s): mucho color, se ve bien el cambio
+    // La línea de la cortinilla corta al personaje de la seta por la mitad: así se ve qué hace.
+    private const double CaptureWipeAt = 0.40;
 
     private async Task RunCaptureSelfTest()
     {
@@ -352,13 +354,13 @@ public partial class MainWindow
             await OpenAndWait(shots[CaptureComparedShot]);
             await Show(3.2, 1500);
             settings.CompareWipe = true;
-            settings.CompareWipePosition = 0.5;
+            settings.CompareWipePosition = CaptureWipeAt;
             OpenCompare(regraded, _nav.CurrentTime);
             Check(await Until(() => _compare is { Ready: true } p && p.Engine?.Ready != false, 20000), "comparación abierta");
             await Task.Delay(1500);
             _sync?.Lock();
             await Task.Delay(500);
-            SetWipePosition(0.5);
+            SetWipePosition(CaptureWipeAt);
             await Show(3.2, 2500);
             ReturnFocusToVideo();
             Check(_sync is { Locked: true } && settings.CompareWipe, "sincronizados y con cortinilla");
