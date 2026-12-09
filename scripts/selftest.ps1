@@ -9,7 +9,7 @@
 #      -Idioma <código> la interfaz en otro idioma (en, fr, de, it, pt-BR; por defecto es). Solo tiene sentido con la
 #                      rápida, para ver si los textos caben, y con «capturas»: las demás buscan textos en español.
 #      pwsh scripts/selftest.ps1 capturas -Video "samples\Sprite Fright - Blender Open Movie.mp4" [-Idioma en]
-#                      -> las capturas de la tienda (1920 × 1080), en resultados\capturas\<idioma>\NN-nombre.png
+#                      -> las capturas de la tienda (1920 × 960; componer-capturas.py les pone el texto), en resultados\capturas\<idioma>\NN-nombre.png
 #      Registro y capturas de cada una: out\selftest\data\resultados\<prueba>\
 #      -TimeoutSec     tiempo máximo de cada una (por defecto 300 s; pasado, se cierra y cuenta como fallo)
 #

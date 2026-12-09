@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -10,10 +10,13 @@ namespace VideoSeeker.App;
 
 /// <summary>
 /// Capturas para la tienda (VIDEOSEEKER_SELFTEST=capturas, con «Sprite Fright», de la Blender Foundation, CC-BY): monta
-/// unas escenas con la ventana en 1920 × 1080 (contando la barra de título) y guarda lo que se ve en pantalla de cada
-/// una en selftest-captura-NN-nombre.png (el script las deja en resultados\capturas\&lt;idioma&gt;). Los bookmarks y las
-/// etiquetas son datos de prueba (en el idioma de la interfaz) en una colección propia de los datos de prueba, que se
-/// borra al empezar. Si encima de la ventana hay algo de otro programa, no guarda esa captura (sería un fallo).
+/// una escena por función con la ventana en 1920 × 960 (contando la barra de título) y guarda lo que se ve en pantalla de
+/// cada una en selftest-captura-NN-nombre.png (el script las deja en resultados\capturas\&lt;idioma&gt;;
+/// scripts/msix/tienda/componer-capturas.py les pone encima la franja con el texto). Los bookmarks y las etiquetas son
+/// datos de prueba (en el idioma de la interfaz) en una colección propia de los datos de prueba, que se borra al empezar.
+/// Los planos de la tira de la carpeta y la versión con otro color para comparar se cortan de la película con ffmpeg, en
+/// los datos de prueba (la primera vez). Si encima de la ventana hay algo de otro programa, no guarda esa captura (sería
+/// un fallo).
 /// </summary>
 public partial class MainWindow
 {
@@ -21,36 +24,37 @@ public partial class MainWindow
 
     private const string CaptureCollection = "Sprite Fright";
 
-    // Lo que escribiría alguien que estudia la animación de la película, en cada idioma.
-    private sealed record CaptureTexts(string[] Labels, string[] Bookmarks, string NewName);
+    // Lo que escribiría alguien que estudia la animación de la película, en cada idioma: etiquetas, bookmarks, el nombre
+    // del nuevo, la carpeta de los planos, cómo se llama cada plano y la versión con otro color.
+    private sealed record CaptureTexts(string[] Labels, string[] Bookmarks, string NewName, string Folder, string Shot, string Regraded);
 
     private static CaptureTexts CaptureTextsFor(string language) => language switch
     {
         "en" => new(["Animation", "Expression", "Review"],
             ["shot 3 – glance at the snail", "left foot contact", "bat swing arc", "shot 12 – eye line", "throw anticipation",
              "spray – check timing", "sprite walk cycle", "check Rex's expression", "lip sync", "elder close-up"],
-            "group reaction"),
+            "group reaction", "Sprite Fright - shots", "shot", "new grade"),
         "fr" => new(["Animation", "Expression", "À revoir"],
             ["plan 3 – regard vers l'escargot", "contact pied gauche", "arc de la batte", "plan 12 – regard", "anticipation du lancer",
              "spray – vérifier le timing", "cycle de marche sprite", "revoir l'expression de Rex", "synchro labiale", "gros plan de l'ancien"],
-            "réaction du groupe"),
+            "réaction du groupe", "Sprite Fright - plans", "plan", "nouvel étalonnage"),
         "de" => new(["Animation", "Mimik", "Prüfen"],
             ["Einst. 3 – Blick zur Schnecke", "Kontakt linker Fuß", "Schlagbogen", "Einst. 12 – Blick", "Wurf-Antizipation",
              "Spray – Timing prüfen", "Sprite-Laufzyklus", "Rex' Mimik prüfen", "Lippensynchronität", "Nahaufnahme Ältester"],
-            "Gruppenreaktion"),
+            "Gruppenreaktion", "Sprite Fright - Einstellungen", "Einstellung", "neue Farbkorrektur"),
         "it" => new(["Animazione", "Espressione", "Da rivedere"],
             ["inq. 3 – sguardo alla lumaca", "contatto piede sx", "arco della mazza", "inq. 12 – sguardo",
              "anticipazione lancio", "spray – controllare timing", "ciclo camminata sprite", "rivedere espressione Rex",
              "sincronizzazione labiale", "primo piano anziano"],
-            "reazione del gruppo"),
+            "reazione del gruppo", "Sprite Fright - inquadrature", "inquadratura", "nuovo colore"),
         "pt-BR" => new(["Animação", "Expressão", "Revisar"],
             ["plano 3 – olhar para o caracol", "contato pé esq.", "arco do taco", "plano 12 – olhar", "antecipação do arremesso",
              "spray – revisar timing", "ciclo de caminhada sprite", "revisar expressão do Rex", "sincronia labial", "close do ancião"],
-            "reação do grupo"),
+            "reação do grupo", "Sprite Fright - planos", "plano", "cor nova"),
         _ => new(["Animación", "Expresión", "Revisar"],
             ["toma 3 – mirada al caracol", "contacto pie izq.", "arco del bate", "toma 12 – mirada", "anticipación lanzamiento",
              "spray – revisar timing", "ciclo de paso sprite", "revisar expresión Rex", "sincronía labial", "primer plano anciano"],
-            "reacción del grupo"),
+            "reacción del grupo", "Sprite Fright - planos", "plano", "color nuevo"),
     };
 
     // Inicio, fin y etiqueta (índice en Labels; -1, sin etiqueta y con color propio) de cada bookmark, en segundos.
@@ -59,6 +63,15 @@ public partial class MainWindow
         (16.0, 19.5, 1), (25.0, 28.0, 0), (30.0, 33.5, -1), (64.0, 67.5, 1), (83.0, 85.5, 0),
         (86.0, 88.0, 2), (168.0, 171.5, 0), (180.0, 184.5, 2), (211.0, 214.5, 2), (232.0, 236.0, 1),
     ];
+
+    // Dónde empieza cada plano de la tira de la carpeta (6 s cada uno), y lo que se ha visto y los bookmarks de cada uno.
+    private static readonly (double Start, double Seen, int Bookmarks)[] CaptureShots =
+    [
+        (15, 1, 2), (25, 1, 3), (55, 0.6, 0), (85, 1, 1), (105, 0.35, 0), (165, 1, 4), (185, 0, 0), (205, 0.8, 2),
+        (325, 0, 0), (525, 0, 0),
+    ];
+    private const double CaptureShotLength = 6;
+    private const int CaptureComparedShot = 5; // el de la mariposa (165 s): mucho color, se ve bien el cambio
 
     private async Task RunCaptureSelfTest()
     {
@@ -75,6 +88,7 @@ public partial class MainWindow
         var language = Environment.GetEnvironmentVariable("VIDEOSEEKER_UILANG") ?? "es";
         var texts = CaptureTextsFor(language);
         string Png(string name) => Path.Combine(_store.Folder, $"selftest-captura-{name}.png");
+        string? shotsToDelete = null;
 
         try
         {
@@ -87,7 +101,29 @@ public partial class MainWindow
                 await Task.Delay(100);
             Check(_frameIndex != null, "índice de frames listo (número de frame exacto)");
             _nav.Pause();
+            var movie = _currentPath!;
             Log($"vídeo de {_duration:0.0} s a {Fps:0.###} fps; idioma {language}");
+
+            // Los planos (y el comparado con otro color), cortados de la película la primera vez.
+            // En Vídeos públicos y no en los datos de prueba: la tira enseña la ruta entera de la carpeta.
+            var shotsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonVideos), texts.Folder);
+            shotsToDelete = shotsFolder;
+            var shots = CaptureShots.Select((_, i) => Path.Combine(shotsFolder, $"{texts.Shot} {i + 1:00}.mp4")).ToArray();
+            var regraded = Path.Combine(_store.Folder, "tienda", language, $"{texts.Shot} {CaptureComparedShot + 1:00} - {texts.Regraded}.mp4");
+            var made = Stopwatch.StartNew();
+            Directory.CreateDirectory(shotsFolder);
+            Directory.CreateDirectory(Path.GetDirectoryName(regraded)!);
+            for (var i = 0; i < shots.Length; i++)
+                if (!File.Exists(shots[i]))
+                    await CutShot(movie, CaptureShots[i].Start, shots[i], null);
+            if (!File.Exists(regraded))
+                await CutShot(movie, CaptureShots[CaptureComparedShot].Start, regraded,
+                    "eq=saturation=0.6:contrast=1.08:gamma=0.97,colorbalance=rs=-0.10:gs=0.0:bs=0.14:rm=-0.08:bm=0.10");
+            Check(shots.All(File.Exists) && File.Exists(regraded), $"planos de prueba en {made.ElapsedMilliseconds} ms ({shotsFolder})");
+            // En orden, el primero a la izquierda.
+            var now = DateTime.Now;
+            for (var i = 0; i < shots.Length; i++)
+                File.SetLastWriteTime(shots[i], now.AddMinutes(-i));
 
             var folder = BookmarkCollections.PathOf(_store, CaptureCollection);
             if (Directory.Exists(folder))
@@ -105,7 +141,12 @@ public partial class MainWindow
             settings.HoverPreview = true;
             settings.ShowBookmarkMarks = true;
             settings.RepeatLastLabel = false;
+            settings.ZoomFilmstrip = true;
+            settings.CompareHintSeen = true;
+            settings.CompareWipe = false;
+            settings.ComparePlacement = "right";
             ApplySettings();
+            ShowFolderStrip(false);
             var set = _bookmarks!;
             var grid = Zoom.Grid;
             var added = new List<Bookmark>();
@@ -120,16 +161,24 @@ public partial class MainWindow
             PlaceForCapture(Log);
             if (PanelOpen)
                 ShowPanel(false);
+            _loopVideo = false;
+            _loopRange = true;
+            ApplyLoop();
+            UpdateLoopButtons();
 
             async Task Show(double time, int waitMs = 2500)
             {
-                _nav.SeekTo(grid.Snap(time));
+                _nav.SeekTo(Zoom.Grid.Snap(time));
                 await Task.Delay(waitMs);
             }
 
             async Task Capture(string name)
             {
                 Activate();
+                // La ventana va siempre encima y al activarla tapa las ventanas emergentes abiertas: se suben otra vez.
+                foreach (var popup in new[] { NamePopup, PeekPopup, HoverPopup, MinimapPopup })
+                    if (popup.IsOpen && popup.Child != null && PresentationSource.FromVisual(popup.Child) is HwndSource source)
+                        SetWindowPos(source.Handle, -1 /* HWND_TOPMOST */, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
                 await Task.Delay(400);
                 await WaitUntilUncovered(Log);
                 var ok = CaptureWindow(Png(name), Log);
@@ -138,48 +187,50 @@ public partial class MainWindow
 
             async Task Hover(Controls.TimelineBar bar, double time, string what)
             {
-                bar.SimulateHover(bar.TrackPoint(grid.Snap(time)));
+                bar.SimulateHover(bar.TrackPoint(Zoom.Grid.Snap(time)));
                 for (var i = 0; i < 100 && !(PeekPopup.IsOpen && _peekExact && PeekImage.Source != null); i++)
                     await Task.Delay(50);
                 Check(PeekPopup.IsOpen && _peekExact, $"vistazo abierto con su frame ({what})");
                 await Task.Delay(300);
             }
 
-            // 01, la primera que se ve en la tienda: el frame de 19 s (la cara de la niña, el que Mario quiere), con el
-            // panel de bookmarks, el suyo seleccionado (es la zona, en bucle), y el vistazo de otro al pasar por la barra.
-            _loopVideo = false;
-            _loopRange = true;
-            ApplyLoop();
-            UpdateLoopButtons();
-            ShowPanel(true);
-            Select(added[0].Id);
-            await Show(19.0, 4000);
-            ReturnFocusToVideo();
-            await Task.Delay(1500); // miniaturas del panel
-            await Hover(Seek, 212.5, "barra principal");
-            await Capture("01-bookmarks-vistazo");
-            Seek.SimulateLeave();
+            async Task<bool> Until(Func<bool> condition, int timeoutMs)
+            {
+                var wait = Stopwatch.StartNew();
+                while (!condition())
+                {
+                    if (wait.ElapsedMilliseconds > timeoutMs)
+                        return false;
+                    await Task.Delay(50);
+                }
+                return true;
+            }
 
-            // 02: parado en otro frame, sin panel, con una zona de unos 2,5 s alrededor y su bucle puesto.
-            ShowPanel(false);
-            Select(null);
-            SetFreeZoom((grid.Snap(25.25), grid.Snap(27.75)));
-            await Show(26.5, 4000);
-            ReturnFocusToVideo();
-            await Capture("02-fotograma");
+            async Task OpenAndWait(string path)
+            {
+                OpenByHand(path);
+                Check(await Until(() => string.Equals(_currentPath, path, StringComparison.OrdinalIgnoreCase) && _duration > 0
+                    && Math.Abs(_duration - CaptureShotLength) < 1 && _engine != null, 15000), $"abierto {Path.GetFileName(path)}");
+                await Task.Delay(1500);
+                _nav.Pause();
+            }
 
-            // 03: el vistazo en la barra ampliada, frame a frame.
-            SetFreeZoom((grid.Snap(164.0), grid.Snap(169.0)));
-            await Show(165.0);
-            await Hover(Zoom, 167.6, "barra ampliada");
-            await Capture("03-vistazo");
+            // 01, la primera que se ve en la tienda, scrubbing: parado en mitad del golpe del bate, con la zona ampliada
+            // (2,5 s, en bucle) y su tira de miniaturas, y el frame exacto bajo el ratón en la barra ampliada.
+            SetFreeZoom((grid.Snap(28.5), grid.Snap(31.0)), animate: false);
+            await Show(29.5, 4000);
+            ReturnFocusToVideo();
+            Check(await Until(() => _filmstrip.WantedCount > 0 && _filmstrip.MissingCount == 0, 30000),
+                $"tira de miniaturas de la barra ampliada llena ({_filmstrip.WantedCount})");
+            await Hover(Zoom, 30.35, "barra ampliada");
+            await Capture("01-scrubbing");
             Zoom.SimulateLeave();
             CloseZone();
 
-            // 04: una zona libre guardada como bookmark: el cuadro del nombre, con su etiqueta.
+            // 02, bookmarks: el panel y una zona libre guardándose como bookmark, con el cuadro del nombre y su etiqueta.
             ShowPanel(true);
-            SetFreeZoom((grid.Snap(176.5), grid.Snap(179.75)));
-            await Show(178.0);
+            SetFreeZoom((grid.Snap(176.5), grid.Snap(179.75)), animate: false);
+            await Show(178.0, 3000);
             AddBookmark();
             for (var i = 0; i < 20 && !NamePopup.IsOpen; i++)
                 await Task.Delay(100);
@@ -191,41 +242,146 @@ public partial class MainWindow
             ChooseNamingLabel(labelIds[1]);
             NameBox.Text = texts.NewName;
             NameBox.Select(NameBox.Text.Length, 0);
-            await Task.Delay(500);
+            await Task.Delay(1500); // miniaturas del panel
             Check(NamePopup.IsOpen, "cuadro del nombre abierto");
-            await Capture("04-region");
+            await Capture("02-bookmarks");
             CloseNaming(commit: false);
             if (newId != null && set.Find(newId) != null)
                 set.Remove(newId);
-
-            // 05: la ventana de ajustes sobre la principal.
+            CloseZone();
             ShowPanel(false);
             Select(null);
-            CloseZone();
-            await Show(182.0);
-            OpenSettings();
-            await Task.Delay(800);
-            if (_settingsWindow is { } window)
+
+            // 03, vistazo: parado en un plano y, al pasar el ratón por la barra, el frame de otro muy distinto.
+            await Show(55.0, 3000);
+            ReturnFocusToVideo();
+            await Hover(Seek, 166.5, "barra principal");
+            await Capture("03-vistazo");
+            Seek.SimulateLeave();
+
+            // 06, ampliar la imagen: un ojo de la niña (19 s), con el minimapa.
+            await Show(19.0, 3000);
+            ReturnFocusToVideo();
+            var image = _imageA;
+            Check(await Until(() => image.View.Known, 5000), "tamaño de la imagen conocido");
+            _zoomInstant = true;
+            var (u, v) = (0.43, 0.40);
+            var fit = image.View.FitScale(image.W, image.H);
+            // El punto (u, v) de la imagen, en la ventana, con la imagen entera centrada.
+            var (shownW, shownH) = (image.View.VideoWidth * fit, image.View.VideoHeight * fit);
+            var (px, py) = ((image.W - shownW) / 2 + u * shownW, (image.H - shownH) / 2 + v * shownH);
+            ZoomImageTo(image, fit * 3.5, false, px, py);
+            _minimapTimer.Stop();
+            await Task.Delay(2000);
+            ShowMinimap(image);
+            _minimapTimer.Stop();
+            await Task.Delay(500);
+            Check(MinimapPopup.IsOpen && !image.View.IsFit, $"imagen ampliada al {image.EffectiveScale * 100:0} % con el minimapa");
+            await Capture("06-ampliar");
+            _zoomInstant = false;
+            ImageFit();
+            HideMinimap();
+            await Task.Delay(500);
+
+            // 07, exportar a cámara lenta: el cuadro sobre la ventana, con el tramo del bate marcado y la vista previa.
+            var bat = added[2];
+            SetFreeZoom((bat.Start, bat.End!.Value), animate: false);
+            Select(bat.Id);
+            await Show(bat.Start + 0.4, 2500);
+            ReturnFocusToVideo();
+            var (speedWindow, _) = BuildSpeedExportDialog(_currentPath!, bat.Start, bat.End!.Value, bat.Name);
+            speedWindow.Show();
+            await Task.Delay(500);
+            if (SpeedExportDialog is { } dialog)
             {
-                // Centrada sobre la principal y más baja que ella.
-                window.SizeToContent = SizeToContent.Manual;
-                window.Height = Math.Min(window.ActualHeight, ActualHeight - 140);
-                window.Left = Left + (ActualWidth - window.ActualWidth) / 2;
-                window.Top = Top + (ActualHeight - window.Height) / 2;
-                window.Activate();
-                await Task.Delay(500);
+                dialog.Slider.Value = Math.Log(0.25);
+                VideoSeeker.Playback.MpvPlayer? preview = null;
+                for (var i = 0; i < 100 && (preview = dialog.Preview()) == null; i++)
+                    await Task.Delay(100);
+                await Task.Delay(800);
+                dialog.Seek(0.35);
+                await Task.Delay(1200);
+                Check(preview != null, $"vista previa abierta ({dialog.Speed.Text}×, {dialog.Length.Text})");
+                speedWindow.Activate();
+                await Task.Delay(400);
                 await WaitUntilUncovered(Log);
-                Check(CaptureWindow(Png("05-ajustes"), Log), "captura 05-ajustes");
-                window.Close();
+                Check(CaptureWindow(Png("07-exportar"), Log), "captura 07-exportar");
             }
             else
             {
-                Check(false, "la ventana de ajustes se abre");
+                Check(false, "el cuadro de exportar a otra velocidad se abre");
             }
+            speedWindow.Close();
+            SpeedExportDialog = null;
+            await Task.Delay(500);
+            _nav.Pause();
+            Select(null);
+            CloseZone();
+
+            // 05, la tira de la carpeta: los diez planos, con el cuarto abierto (recuadrado) y el vistazo de otro.
+            await OpenAndWait(shots[3]);
+            ApplyFolderThumbSize(112);
+            ShowFolderStrip(true);
+            Check(await Until(() => _folderItems.Count == shots.Length && !FolderReveal.Animating
+                && _folderItems.All(i => i.Thumb != null), 30000), $"tira con los {_folderItems.Count} planos y sus miniaturas");
+            for (var i = 0; i < shots.Length; i++)
+                if (_folderItems.FirstOrDefault(item => string.Equals(item.Path, shots[i], StringComparison.OrdinalIgnoreCase)) is { } card)
+                {
+                    // Lo que se ve si ya se han revisado (los bookmarks de cada uno son de otra colección).
+                    card.Progress = CaptureShots[i].Seen;
+                    card.Bookmarks = CaptureShots[i].Bookmarks;
+                }
+            await Show(2.0, 2000);
+            ReturnFocusToVideo();
+            if (_folderItems.FirstOrDefault(item => string.Equals(item.Path, shots[5], StringComparison.OrdinalIgnoreCase)) is { } peeked)
+            {
+                PeekFolderItem(peeked, 0);
+                await Task.Delay(400);
+                PeekFolderItem(peeked, 6);
+                Check(await Until(() => peeked.PeekImage != null && peeked.PeekIndex == 6, 15000), "vistazo de una tarjeta");
+                await Task.Delay(1500);
+                PeekFolderItem(peeked, 6);
+                await Task.Delay(300);
+            }
+            await Capture("05-carpeta");
+            EndFolderPeek();
+            ShowFolderStrip(false);
+            await Task.Delay(800);
+
+            // 04, comparar: el plano y su versión con otro color, sincronizados, con la cortinilla en medio.
+            await OpenAndWait(shots[CaptureComparedShot]);
+            await Show(3.2, 1500);
+            settings.CompareWipe = true;
+            settings.CompareWipePosition = 0.5;
+            OpenCompare(regraded, _nav.CurrentTime);
+            Check(await Until(() => _compare is { Ready: true } p && p.Engine?.Ready != false, 20000), "comparación abierta");
+            await Task.Delay(1500);
+            _sync?.Lock();
+            await Task.Delay(500);
+            SetWipePosition(0.5);
+            await Show(3.2, 2500);
+            ReturnFocusToVideo();
+            Check(_sync is { Locked: true } && settings.CompareWipe, "sincronizados y con cortinilla");
+            await Capture("04-comparar");
+            CloseCompare(immediate: true);
+            settings.CompareWipe = false;
+            // Suelta los planos para poder borrarlos.
+            Open(movie);
+            await Task.Delay(1500);
         }
         catch (Exception e)
         {
             Check(false, $"excepción: {e}");
+        }
+        Topmost = false;
+        try
+        {
+            if (shotsToDelete != null && Directory.Exists(shotsToDelete))
+                Directory.Delete(shotsToDelete, recursive: true);
+        }
+        catch (IOException e)
+        {
+            Log($"      no se ha podido borrar {shotsToDelete}: {e.Message}");
         }
         Log($"{clock.Elapsed.TotalSeconds:0.0} s");
         Log(failures == 0 ? "TODO OK" : $"{failures} FALLOS");
@@ -233,7 +389,25 @@ public partial class MainWindow
         Close();
     }
 
-    // ---- Ventana de 1920 × 1080 y captura de lo que se ve ----
+    /// <summary>Corta "length" segundos de la película desde "start" en "path" (recodificado, al frame exacto).</summary>
+    private static async Task CutShot(string movie, double start, string path, string? filter)
+    {
+        var ffmpeg = Path.Combine(AppContext.BaseDirectory, "ffmpeg", "ffmpeg.exe");
+        var vf = filter != null ? $"-vf \"{filter}\" " : "";
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        foreach (var video in new[] { "-c:v h264_nvenc -preset p5 -cq 19 -g 48", "-c:v libx264 -preset veryfast -crf 18 -g 48" })
+        {
+            var args = $"-hide_banner -loglevel error -y -ss {start.ToString(inv)} -i \"{movie}\" -t {CaptureShotLength.ToString(inv)} " +
+                $"{vf}{video} -pix_fmt yuv420p -c:a aac -b:a 160k \"{path}\"";
+            using var process = Process.Start(new ProcessStartInfo(ffmpeg, args) { CreateNoWindow = true, UseShellExecute = false })!;
+            await process.WaitForExitAsync();
+            if (process.ExitCode == 0 && File.Exists(path))
+                return;
+            File.Delete(path);
+        }
+    }
+
+    // ---- Ventana de 1920 × 960 y captura de lo que se ve ----
 
     [StructLayout(LayoutKind.Sequential)]
     private struct CaptureRect
@@ -294,7 +468,8 @@ public partial class MainWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(nint hwnd, System.Text.StringBuilder name, int size);
 
-    private const int CaptureWidth = 1920, CaptureHeight = 1080;
+    // 960 de alto: encima va la franja de 120 px con el texto de cada captura (scripts/msix/tienda/componer-capturas.py).
+    private const int CaptureWidth = 1920, CaptureHeight = 960;
 
     /// <summary>
     /// Una ventana visible de otro programa por encima de la principal que la pisa (también las transparentes, como
@@ -346,10 +521,12 @@ public partial class MainWindow
             ? r : GetCaptureWindowRect(hwnd, out r) ? r : default;
     }
 
-    /// <summary>Ventana normal, de 1920 × 1080 visibles con la barra de título, centrada en la pantalla principal.</summary>
+    /// <summary>Ventana normal, de 1920 × 960 visibles con la barra de título, centrada en la pantalla principal.</summary>
     private void PlaceForCapture(Action<string> log)
     {
         WindowState = WindowState.Normal;
+        // Siempre encima mientras dura: si no, la ventana que se ponga delante (un navegador) estropea las capturas.
+        Topmost = true;
         var hwnd = new WindowInteropHelper(this).Handle;
         // Esquinas rectas: si no, por las redondeadas se vería lo que haya detrás.
         var square = 1; // DWMWCP_DONOTROUND

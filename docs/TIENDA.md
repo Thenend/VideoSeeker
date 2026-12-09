@@ -83,6 +83,11 @@ Aplicación gratuita y de código abierto (GPL v3, https://github.com/Thenend/Vi
 
 ## Ficha en los seis idiomas (importación)
 
-Los textos de la ficha (descripción, características, palabras clave y pies de las capturas) están en `scripts/msix/tienda/textos.json`, en los seis idiomas; sustituyen a los de arriba y a los de [TIENDA-fichas.md](TIENDA-fichas.md). Las capturas salen de la autoprueba `capturas` (Sprite Fright, CC BY) en `out\capturas-tienda\<idioma>\`.
+Los textos de la ficha (descripción, características, palabras clave y pies de las capturas) están en `scripts/msix/tienda/textos.json`, en los seis idiomas; sustituyen a los de arriba y a los de [TIENDA-fichas.md](TIENDA-fichas.md). Las capturas son siete, una por función (scrubbing, bookmarks, vistazo, comparar, carpeta, ampliar, exportar), y cada una lleva encima su pie (`Captions`) en una franja. Se hacen en dos pasos, por idioma:
+
+1. `pwsh scripts/selftest.ps1 capturas -Video "samples\Sprite Fright - Blender Open Movie.mp4" -Idioma <idioma>` (unos 70 s; abre una ventana en el escritorio, siempre encima): Sprite Fright (CC BY), con los planos de la carpeta y la versión con otro color para comparar cortados con ffmpeg en `C:\Users\Public\Videos` (se borran al acabar). Deja `out\selftest\data\resultados\capturas\<idioma>\NN-nombre.png` de 1920 × 960.
+2. `python scripts/msix/tienda/componer-capturas.py out\selftest\data\resultados\capturas out\capturas-tienda` les pone la franja con el texto (1920 × 1080) en `out\capturas-tienda\<idioma>\`.
+
+Los textos de la ficha y de las capturas dicen para qué sirve cada función, con las frases de Mario: sin enumerar detalles ni nombrar teclas.
 
 Para subirlo todo de una vez: en Partner Center, añadir los seis idiomas, «Export listings», y con ese CSV `python scripts/msix/tienda/rellenar-ficha.py <exportado.csv> out\capturas-tienda out\ficha-store`. Luego «Import listings» eligiendo la carpeta entera `ficha-store`. El CSV tiene que ser de una exportación del mismo envío (uno hecho a mano o de otro envío se rechaza entero) y las rutas de imagen empiezan por el nombre de la carpeta (`ficha-store/es/1.png`). `scripts/msix/tienda/listingData.csv` es el del último envío ya relleno (el de la actualización del 9 de diciembre de 2026: explorador de carpetas, ampliar la imagen, exportar a otra velocidad); se puede pasar como `<exportado.csv>` para rehacer la carpeta con capturas nuevas.
