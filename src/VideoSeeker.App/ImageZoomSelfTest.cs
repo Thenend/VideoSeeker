@@ -72,7 +72,10 @@ public partial class MainWindow
                     bordersOk = false;
                     Log($"      {w}×{h}: arriba a la izquierda {topLeft}, abajo a la derecha {bottomRight}");
                 }
-                // El recorte entero (el de mpv) y el exacto difieren en menos de un píxel del vídeo.
+                // El recorte entero (el de mpv) y el exacto difieren poco: mpv deja el borde izquierdo / de arriba en un
+                // píxel entero del vídeo (hasta medio píxel del exacto) y trunca el del otro lado (menos de uno más), y sus
+                // tamaños son enteros (la imagen entera truncada, la ampliada también): hasta 2 píxeles de la ventana más,
+                // que alejada son varios del vídeo.
                 foreach (var scale in new[] { 1.01, 1.5, 2.37, 4, 7.3, 16, 31.9 })
                     foreach (var (cx, cy) in new[] { (0.5, 0.5), (0.123, 0.877), (0.61, 0.29), (0.999, 0.001) })
                     {
@@ -85,8 +88,12 @@ public partial class MainWindow
                         probe.Smooth = false;
                         var dx = Math.Max(Math.Abs(whole.Src.X0 - exact.Src.X0) * view.VideoWidth, Math.Abs(whole.Src.X1 - exact.Src.X1) * view.VideoWidth);
                         var dy = Math.Max(Math.Abs(whole.Src.Y0 - exact.Src.Y0) * view.VideoHeight, Math.Abs(whole.Src.Y1 - exact.Src.Y1) * view.VideoHeight);
-                        worst = Math.Max(worst, Math.Max(dx, dy));
-                        if (dx > 1.01 || dy > 1.01 || whole.Dst.X0 < 0 || whole.Dst.Y0 < 0 || whole.Dst.X1 > w || whole.Dst.Y1 > h)
+                        // Píxeles del vídeo por píxel de la ventana, en cada sentido.
+                        var perX = exact.Src.Width * view.VideoWidth / exact.Dst.Width;
+                        var perY = exact.Src.Height * view.VideoHeight / exact.Dst.Height;
+                        var (tolX, tolY) = (1.5 + 2 * perX, 1.5 + 2 * perY);
+                        worst = Math.Max(worst, Math.Max(dx / tolX, dy / tolY));
+                        if (dx > tolX || dy > tolY || whole.Dst.X0 < 0 || whole.Dst.Y0 < 0 || whole.Dst.X1 > w || whole.Dst.Y1 > h)
                         {
                             rectsOk = false;
                             Log($"      {w}×{h} ×{scale} en {cx},{cy}: entero {whole.Dst}/{whole.Src}, exacto {exact.Dst}/{exact.Src}");
@@ -95,7 +102,7 @@ public partial class MainWindow
             }
             Check(fixedOk, "al ampliar, el punto bajo el cursor no se mueve");
             Check(bordersOk, "la vista se para en los bordes de la imagen");
-            Check(rectsOk, $"el recorte de mpv y el exacto difieren en menos de un píxel del vídeo (como mucho {worst:0.###})");
+            Check(rectsOk, $"el recorte de mpv y el exacto difieren en menos de 1,5 píxeles del vídeo más 2 de la ventana (como mucho, {worst:0.##} de eso)");
 
             // ---- 2. Ctrl + rueda ----
             ImageFit();
