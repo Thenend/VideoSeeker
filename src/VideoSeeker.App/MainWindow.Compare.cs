@@ -17,7 +17,7 @@ namespace VideoSeeker.App;
 /// debajo, lo suyo: su barra, del mismo tamaño en los dos, y sus controles (frame anterior, play, frame siguiente,
 /// tiempo, frame y sonido). Los de A son los de la ventana, que se mudan bajo su imagen con la barra de zoom; abajo, a
 /// lo ancho, queda lo que no es de un vídeo. Entre las dos filas de controles, sobre la línea que los separa, el botón
-/// «Sincronizar» (el candado). Sueltos, el teclado mueve el activo (borde azul) y la rueda y el arrastre, la
+/// «Sincronizar» (el candado). Sueltos, el teclado mueve el activo (su cabecera, en azul) y la rueda y el arrastre, la
 /// imagen bajo el ratón; bloqueados (<see cref="CompareSync"/>), todo lo que mueve A mueve B.
 /// </summary>
 public partial class MainWindow
@@ -41,7 +41,7 @@ public partial class MainWindow
     private string? _dropPlacement;
 
     private bool _compareUiBuilt;
-    private Border _cmpHeaderA = null!, _cmpFrameA = null!, _cmpFrameB = null!;
+    private Border _cmpHeaderA = null!;
     private Grid _cmpDropOverlay = null!;
     private readonly List<(Border Zone, string? Placement)> _cmpDropZones = [];
     // Lo que se ocultó mientras se arrastra (la imagen es una ventana nativa: las zonas no se pueden pintar encima).
@@ -76,6 +76,8 @@ public partial class MainWindow
     private Thickness _cmpASide;
 
     private static readonly Brush CompareActiveBrush = Frozen(Color.FromRgb(0x4C, 0x9B, 0xFF));
+    // La cabecera del vídeo activo: el fondo de los paneles con un 15 % del azul.
+    private static readonly Brush CompareActiveHeaderBrush = Frozen(Color.FromRgb(0x26, 0x35, 0x48));
     private static readonly Brush CompareLockedBack = Frozen(Color.FromArgb(0x33, 0x4C, 0x9B, 0xFF));
     private static readonly Brush DropStripHoverBrush = Frozen(Color.FromRgb(0x24, 0x3A, 0x57));
 
@@ -276,8 +278,6 @@ public partial class MainWindow
         dockA.Children.Add(_cmpNameA);
         _cmpHeaderA = new Border { Background = panel, Height = CompareHeaderHeight, VerticalAlignment = VerticalAlignment.Top, Child = dockA };
         _cmpHeaderA.MouseLeftButtonDown += (_, _) => SetCompareActive(false);
-        _cmpFrameA = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false };
-        Panel.SetZIndex(_cmpFrameA, 2);
 
         BuildCompareLock(panel);
 
@@ -306,13 +306,10 @@ public partial class MainWindow
             Foreground = muted, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Visibility = Visibility.Collapsed,
         };
-        _cmpFrameB = new Border { BorderThickness = new Thickness(1), IsHitTestVisible = false };
-        Panel.SetZIndex(_cmpFrameB, 2);
         _cmpCellB = new Grid { Background = Brushes.Black };
         _cmpCellB.Children.Add(headerB);
         _cmpCellB.Children.Add(_cmpOutside);
         _cmpCellB.Children.Add(_cmpBottomB);
-        _cmpCellB.Children.Add(_cmpFrameB);
         BuildCompareWipe(muted);
     }
 
@@ -326,7 +323,6 @@ public partial class MainWindow
             VideoGrid.Children.Remove(_cmpHeaderA);
             VideoGrid.Children.Remove(_cmpBottomA);
             MoveMainControls(false);
-            VideoGrid.Children.Remove(_cmpFrameA);
             VideoGrid.Children.Remove(_cmpCellB);
             VideoGrid.Children.Remove(_cmpLockHost);
             VideoGrid.Children.Remove(_cmpWipe);
@@ -352,7 +348,6 @@ public partial class MainWindow
             MoveMainControls(true);
             VideoGrid.Children.Add(_cmpHeaderA);
             VideoGrid.Children.Add(_cmpBottomA);
-            VideoGrid.Children.Add(_cmpFrameA);
             VideoGrid.Children.Add(_cmpCellB);
             VideoGrid.Children.Add(_cmpLockHost);
         }
@@ -378,7 +373,7 @@ public partial class MainWindow
             else
                 VideoGrid.ColumnDefinitions.Add(new ColumnDefinition());
         var (cellA, cellB) = bFirst ? (1, 0) : (0, 1);
-        foreach (var element in new UIElement[] { VideoArea, EmptyHint, _cmpHeaderA, _cmpBottomA, _cmpFrameA })
+        foreach (var element in new UIElement[] { VideoArea, EmptyHint, _cmpHeaderA, _cmpBottomA })
         {
             Grid.SetColumn(element, stacked ? 0 : cellA);
             Grid.SetRow(element, stacked ? cellA : 0);
@@ -394,7 +389,6 @@ public partial class MainWindow
         var aSide = _cmpASide = Toward(towardsFirst: bFirst);
         _cmpHeaderA.Margin = new Thickness(aSide.Left, aSide.Top, aSide.Right, 0);
         _cmpBottomA.Margin = new Thickness(aSide.Left, 0, aSide.Right, aSide.Bottom);
-        _cmpFrameA.Margin = aSide;
         _cmpCellB.Margin = Toward(towardsFirst: !bFirst);
         // La cortinilla: la imagen de A ocupa las dos columnas y la de B (su hueco) pasa a estar encima, del mismo tamaño.
         // Las barras y los controles de cada uno siguen en su columna, bajo su lado.
@@ -610,8 +604,19 @@ public partial class MainWindow
         _compareActiveB = b;
         if (!_compareUiBuilt)
             return;
-        _cmpFrameA.BorderBrush = _compare != null && !b ? CompareActiveBrush : Brushes.Transparent;
-        _cmpFrameB.BorderBrush = b ? CompareActiveBrush : Brushes.Transparent;
+        // El activo, por su cabecera: una línea azul arriba, el fondo un poco azulado y el nombre en blanco (el otro, en
+        // gris). Antes era un borde fino alrededor de todo el vídeo, pero la imagen (una ventana nativa: WPF no pinta
+        // encima), la cortinilla y «Sincronizar» lo cortaban (Mario, 9 de diciembre).
+        Style(_cmpHeaderA, _cmpNameA, _compare != null && !b);
+        Style(_cmpHeaderB, _cmpNameB, b);
+
+        void Style(Border header, TextBlock name, bool active)
+        {
+            header.BorderThickness = new Thickness(0, 2, 0, 0);
+            header.BorderBrush = active ? CompareActiveBrush : Brushes.Transparent;
+            header.Background = active ? CompareActiveHeaderBrush : (Brush)FindResource("Panel");
+            name.Foreground = (Brush)FindResource(active ? "Fg" : "FgMuted");
+        }
     }
 
     private void OnCompareChanged()
