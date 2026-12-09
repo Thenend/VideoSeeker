@@ -26,7 +26,7 @@ La app detecta que corre como paquete (`Packaged.cs`) y en ese caso:
 | --- | --- |
 | `scripts/make-msix.ps1` | Compila y genera `out\msix\VideoSeeker-<versión>-x64.msix`. Descarga una vez MakeAppx y MakePri (paquete NuGet del SDK de Windows), no hace falta Visual Studio. `-Instalar` lo instala en el PC para probarlo; `-Quitar` lo desinstala. |
 | `scripts/msix/AppxManifest.xml` | Manifiesto: identidad, iconos, tipos de vídeo, `runFullTrust` (app de escritorio normal). |
-| `scripts/msix/identidad.json` | Nombre del paquete y editor, copiados de Partner Center (editor «Dreams2Bits», Store ID 9N1XLG37QHWQ). |
+| `scripts/msix/identidad.json` | Nombre del paquete y editor, copiados de Partner Center (editor «Dreams to Bits»; antes «Dreams2Bits», que sigue en el nombre del paquete; Store ID 9N1XLG37QHWQ). |
 | `scripts/msix/Assets/` | Iconos del paquete (65 PNG). Los tamaños del `.ico` se copian de él; el resto se dibuja desde `docs/icono` con la misma regla (16 px pixelado, el de la barra de 24 a 44 px, el principal en el resto). Se rehacen con `scripts/msix/generar-assets.py`. |
 | `scripts/msix/tienda/` | Logo para la ficha: 300 × 300 transparente y 1080 × 1080 con el fondo de la app. |
 | `docs/privacidad/` | Política de privacidad (español e inglés). |
