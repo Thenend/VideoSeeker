@@ -18,7 +18,7 @@ Gratis y de código abierto (GPL v3). Sin anuncios, sin cuentas y sin recogida d
 - Atrás y adelante por los vídeos que has abierto, como en las pestañas del navegador: flechas junto a *Abrir vídeo*, botones laterales del ratón o teclas del navegador. Cada vídeo vuelve a abrirse donde lo dejaste.
 
 **Explorador de carpetas**
-- Ctrl + E abre arriba, a lo ancho de la ventana, una tira con las subcarpetas y los vídeos de la carpeta del vídeo abierto, los más recientes primero (o por nombre o tamaño). Un clic en uno lo reproduce; Ctrl + Re Pág / Av Pág van al vídeo anterior / siguiente de la carpeta, también con la tira cerrada.
+- Ctrl + E abre arriba, a lo ancho de la ventana, una tira con las subcarpetas y los vídeos de la carpeta del vídeo abierto, los más recientes primero (o por nombre o tamaño). Un clic en uno lo reproduce; se desplaza con la rueda o arrastrando con el botón central; Ctrl + Re Pág / Av Pág van al vídeo anterior / siguiente de la carpeta, también con la tira cerrada.
 - Miniaturas que enseñan algo, no el primer frame: VideoSeeker mira varios frames de cada vídeo y descarta los negros, blancos o planos. Se hacen en segundo plano a la mínima prioridad, sin afectar a la reproducción, y se guardan para la próxima vez.
 - Cada tarjeta enseña la duración, hasta dónde lo viste y cuántos bookmarks tiene; el vídeo abierto va recuadrado. Arrastra una tarjeta a la ventana para comparar, o usa el botón derecho para comparar, copiar el archivo o mostrarlo en el Explorador.
 - Mueve el ratón por una miniatura para echar un vistazo al vídeo: diez frames del principio al final, cada uno con su instante, que se hacen la primera vez y se guardan.

@@ -93,6 +93,9 @@ public partial class MainWindow
         FolderList.PreviewMouseMove += OnFolderMouseMove;
         FolderList.PreviewMouseLeftButtonUp += OnFolderMouseUp;
         FolderList.PreviewMouseRightButtonUp += OnFolderRightClick;
+        FolderList.PreviewMouseDown += OnFolderMiddleDown;
+        FolderList.PreviewMouseUp += OnFolderMiddleUp;
+        FolderList.LostMouseCapture += (_, _) => EndFolderPan();
         FolderList.MouseLeave += (_, _) => EndFolderPeek();
         FolderList.SizeChanged += (_, _) => QueueFolderWanted();
         FolderPathHost.SizeChanged += (_, _) => FitFolderPath();
@@ -1218,6 +1221,11 @@ public partial class MainWindow
 
     private void OnFolderMouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (_folderPan != null)
+        {
+            e.Handled = true;
+            return;
+        }
         if (FolderItemAt(e.OriginalSource) is not { } item)
             return;
         // La tarjeta no se lleva el teclado al pulsarla: se abre al soltar (o se arrastra).
@@ -1231,6 +1239,13 @@ public partial class MainWindow
 
     private void OnFolderMouseMove(object sender, MouseEventArgs e)
     {
+        if (_folderPan is { } pan)
+        {
+            // Lo pulsado sigue bajo el cursor, como en la barra de zoom y en la imagen ampliada.
+            pan.Scroller.ScrollToHorizontalOffset(pan.Offset - (e.GetPosition(FolderList).X - pan.X));
+            e.Handled = true;
+            return;
+        }
         UpdateFolderPeek(e);
         if (_folderPress is not { IsFolder: false } item || e.LeftButton != MouseButtonState.Pressed)
             return;
@@ -1259,6 +1274,44 @@ public partial class MainWindow
             return;
         e.Handled = true;
         ActivateFolderItem(pressed, keepKeyboard: _folderHadKeyboard && pressed.IsFolder);
+    }
+
+    // Arrastrar con el botón central desplaza las tarjetas (no abre, no selecciona, no cambia la velocidad). No empieza
+    // mientras se pulsa una tarjeta o se arrastra un archivo con el izquierdo.
+    private (double X, double Offset, ScrollViewer Scroller)? _folderPan;
+
+    private void OnFolderMiddleDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+            return;
+        e.Handled = true;
+        if (_folderPan != null || _folderPress != null || _folderDragging || e.LeftButton == MouseButtonState.Pressed
+            || FindScrollViewer(FolderList) is not { } scroller)
+            return;
+        EndFolderPeek();
+        _folderPan = (e.GetPosition(FolderList).X, scroller.HorizontalOffset, scroller);
+        FolderList.Cursor = Cursors.ScrollWE;
+        FolderList.CaptureMouse();
+    }
+
+    private void OnFolderMiddleUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+            return;
+        e.Handled = true;
+        if (_folderPan != null)
+            FolderList.ReleaseMouseCapture();
+        EndFolderPan();
+    }
+
+    private void EndFolderPan()
+    {
+        if (_folderPan == null)
+            return;
+        _folderPan = null;
+        FolderList.ClearValue(CursorProperty);
+        if (FolderList.IsMouseCaptured)
+            FolderList.ReleaseMouseCapture();
     }
 
     /// <summary>Abre una tarjeta: entra en la carpeta o abre el vídeo (el abierto, nada). Sin "keepKeyboard", el teclado vuelve al vídeo.</summary>

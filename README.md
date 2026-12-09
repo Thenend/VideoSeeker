@@ -18,7 +18,7 @@ Free and open source (GPL v3). No ads, no accounts, no data collection.
 - Back and forward through the videos you have opened, like browser tabs, with the arrows next to *Open video*, the mouse side buttons or the browser keys. Each video reopens where you left it.
 
 **Folder browser**
-- Ctrl + E opens a strip across the top of the window with the subfolders and videos of the current video's folder, newest first (or by name or size). Click one to play it; Ctrl + Page Up / Page Down go to the previous / next video in the folder, even with the strip closed.
+- Ctrl + E opens a strip across the top of the window with the subfolders and videos of the current video's folder, newest first (or by name or size). Click one to play it; scroll with the wheel or by dragging with the middle button; Ctrl + Page Up / Page Down go to the previous / next video in the folder, even with the strip closed.
 - Thumbnails that show something useful, not the first frame: VideoSeeker looks at a few frames across each video and skips black, white or flat ones. They are made in the background at the lowest priority, so playback is not affected, and kept for next time.
 - Each card shows the duration, how far you watched and how many bookmarks it has; the open video is framed. Drag a card onto the window to compare, or right-click it to compare, copy the file or show it in Explorer.
 - Move the mouse across a thumbnail to skim through the video: ten frames from start to end, each with its time, made the first time and kept for next time.
