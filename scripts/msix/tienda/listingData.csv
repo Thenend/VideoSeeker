@@ -9,8 +9,10 @@ Cómo se usa:
 • Clic derecho y arrastrar sobre la barra amplía ese tramo en una segunda barra, con una marca por frame. Shift + R lo repite en bucle.
 • B crea un bookmark: una región con nombre y una etiqueta o un color. Están en un panel, y los números del 1 al 9 llevan a cada uno.
 • J, K y L cambian la velocidad, también marcha atrás.
-• Un tramo se exporta como clip sin salir de la app.
+• Un tramo se exporta como clip sin salir de la app, también a cámara lenta.
 • Compara dos vídeos, o dos partes del mismo, uno al lado del otro y sincronizados frame a frame.
+• Ctrl + E abre una tira con los vídeos de la carpeta. Al pasar el ratón por una miniatura se ven diez frames de ese vídeo.
+• Ctrl + rueda sobre la imagen la amplía, hasta ver cada píxel.
 
 Lee MKV, MP4, AVI, MOV y WebM con H.264, HEVC, AV1 o VP9 y audio AAC, AC3 o DTS, sin instalar códecs.
 
@@ -26,8 +28,10 @@ How it works:
 • Right-drag on the bar zooms into that range on a second bar, with a tick for every frame. Shift + R loops it.
 • B adds a bookmark: a region with a name and a label or a color. They're listed in a panel, and keys 1 to 9 jump to each one.
 • J, K and L change the speed, in reverse too.
-• Export a range as a clip without leaving the app.
+• Export a range as a clip without leaving the app, in slow motion too.
 • Compare two videos, or two parts of the same one, side by side and synced frame by frame.
+• Ctrl + E opens a strip with the videos in the folder. Move the mouse across a thumbnail to see ten frames of that video.
+• Ctrl + wheel over the image zooms into it, down to single pixels.
 
 Plays MKV, MP4, AVI, MOV and WebM with H.264, HEVC, AV1 or VP9 and AAC, AC3 or DTS audio, with no codecs to install.
 
@@ -43,8 +47,10 @@ Comment ça marche :
 • Un glisser avec le bouton droit sur la barre agrandit cette plage dans une seconde barre, avec un repère par image. Maj + R la met en boucle.
 • B ajoute un signet : une région avec un nom et une étiquette ou une couleur. Ils sont dans un panneau, et les touches 1 à 9 mènent à chacun.
 • J, K et L changent la vitesse, en arrière aussi.
-• Une plage s'exporte en clip sans quitter l'application.
+• Une plage s'exporte en clip sans quitter l'application, au ralenti aussi.
 • Comparez deux vidéos, ou deux passages de la même, côte à côte et synchronisées image par image.
+• Ctrl + E ouvre une bande avec les vidéos du dossier. En passant la souris sur une miniature, on voit dix images de cette vidéo.
+• Ctrl + molette sur l'image l'agrandit, jusqu'à voir chaque pixel.
 
 Lit les MKV, MP4, AVI, MOV et WebM en H.264, HEVC, AV1 ou VP9 avec du son AAC, AC3 ou DTS, sans codecs à installer.
 
@@ -60,8 +66,10 @@ So funktioniert es:
 • Ziehen mit der rechten Maustaste auf der Leiste vergrößert diesen Abschnitt in einer zweiten Leiste, mit einer Markierung pro Frame. Umschalt + R wiederholt ihn.
 • B setzt ein Lesezeichen: eine Region mit Namen und einem Label oder einer Farbe. Sie stehen in einer Liste, und die Tasten 1 bis 9 springen zu jedem.
 • J, K und L ändern die Geschwindigkeit, auch rückwärts.
-• Ein Abschnitt lässt sich als Clip exportieren, ohne die App zu verlassen.
+• Ein Abschnitt lässt sich als Clip exportieren, ohne die App zu verlassen, auch in Zeitlupe.
 • Zwei Videos, oder zwei Stellen desselben, nebeneinander vergleichen, Frame für Frame synchron.
+• Strg + E öffnet eine Leiste mit den Videos des Ordners. Fährt man mit der Maus über ein Vorschaubild, sieht man zehn Frames aus diesem Video.
+• Strg + Mausrad über dem Bild vergrößert es, bis man jedes Pixel sieht.
 
 Spielt MKV, MP4, AVI, MOV und WebM mit H.264, HEVC, AV1 oder VP9 und AAC-, AC3- oder DTS-Ton ab, ohne zusätzliche Codecs.
 
@@ -77,8 +85,10 @@ Come si usa:
 • Trascinando col tasto destro sulla barra, quel tratto si ingrandisce in una seconda barra, con una tacca per ogni fotogramma. Maiusc + R lo mette in loop.
 • B aggiunge un segnalibro: una regione con un nome e un'etichetta o un colore. Stanno in un pannello, e i tasti da 1 a 9 portano a ciascuno.
 • J, K e L cambiano la velocità, anche all'indietro.
-• Un tratto si esporta come clip senza uscire dall'app.
+• Un tratto si esporta come clip senza uscire dall'app, anche al rallentatore.
 • Confronta due video, o due punti dello stesso, fianco a fianco e sincronizzati fotogramma per fotogramma.
+• Ctrl + E apre una striscia con i video della cartella. Passando il mouse su una miniatura si vedono dieci fotogrammi di quel video.
+• Ctrl + rotellina sull'immagine la ingrandisce, fino a vedere ogni pixel.
 
 Riproduce MKV, MP4, AVI, MOV e WebM in H.264, HEVC, AV1 o VP9 con audio AAC, AC3 o DTS, senza installare codec.
 
@@ -94,33 +104,47 @@ Como funciona:
 • Arrastar com o botão direito na barra amplia esse trecho em uma segunda barra, com uma marca por quadro. Shift + R coloca em loop.
 • B cria um marcador: uma região com nome e uma etiqueta ou uma cor. Eles ficam em um painel, e as teclas de 1 a 9 levam a cada um.
 • J, K e L mudam a velocidade, também de trás para a frente.
-• Um trecho pode ser exportado como clipe sem sair do app.
+• Um trecho pode ser exportado como clipe sem sair do app, também em câmera lenta.
 • Compare dois vídeos, ou duas partes do mesmo, lado a lado e sincronizados quadro a quadro.
+• Ctrl + E abre uma faixa com os vídeos da pasta. Passando o mouse sobre uma miniatura, dá para ver dez quadros desse vídeo.
+• Ctrl + roda sobre a imagem amplia, até ver cada pixel.
 
 Reproduz MKV, MP4, AVI, MOV e WebM em H.264, HEVC, AV1 ou VP9 com áudio AAC, AC3 ou DTS, sem instalar codecs.
 
 Gratuito e de código aberto (GPL v3), sem anúncios nem conta: https://github.com/Thenend/VideoSeeker
 
 As capturas mostram “Sprite Fright” (Blender Foundation, studio.blender.org), com licença CC BY 4.0."
-ReleaseNotes,3,Text,,"• Comparar dos vídeos: arrastra otro vídeo a un borde de la ventana (o Ctrl + Shift + O) y se abre al lado. Con «Sincronizar» (Ctrl + L) van juntos frame a frame, también reproduciendo; con Alt pulsado se mueve solo uno.
-• También se puede comparar con otra parte del mismo vídeo o con un bookmark, desde sus menús.
-• Con los dos vídeos sincronizados, «Exportar clip de los dos vídeos» (Ctrl + Shift + M) guarda el tramo de ambos, uno al lado del otro, en un solo MP4.
-• El segundo vídeo tiene sus propios controles y su sonido.","• Compare two videos: drag another video onto an edge of the window (or Ctrl + Shift + O) and it opens alongside. With Sync (Ctrl + L) they move together frame by frame, also while playing; hold Alt to move just one.
-• You can also compare with another part of the same video or with a bookmark, from their menus.
-• With both videos synced, “Export a clip of both videos” (Ctrl + Shift + M) saves the range of both, side by side, in a single MP4.
-• The second video has its own controls and sound.","• Comparer deux vidéos : faites glisser une autre vidéo sur un bord de la fenêtre (ou Ctrl + Maj + O) et elle s'ouvre à côté. Avec « Synchroniser » (Ctrl + L), elles avancent ensemble image par image, même en lecture ; avec Alt enfoncé, une seule bouge.
-• On peut aussi comparer avec un autre passage de la même vidéo ou avec un signet, depuis leurs menus.
-• Avec les deux vidéos synchronisées, « Exporter un clip des deux vidéos » (Ctrl + Maj + M) enregistre la plage des deux, côte à côte, dans un seul MP4.
-• La seconde vidéo a ses propres commandes et son propre son.","• Zwei Videos vergleichen: Zieh ein weiteres Video an einen Rand des Fensters (oder Strg + Umschalt + O), und es öffnet sich daneben. Mit „Synchronisieren“ (Strg + L) laufen beide Frame für Frame zusammen, auch bei der Wiedergabe; mit gedrückter Alt-Taste bewegt sich nur eins.
-• Vergleichen geht auch mit einer anderen Stelle desselben Videos oder mit einem Lesezeichen, über ihre Menüs.
-• Sind beide Videos synchron, speichert „Clip beider Videos exportieren“ (Strg + Umschalt + M) den Abschnitt beider nebeneinander in einer einzigen MP4.
-• Das zweite Video hat eigene Steuerelemente und eigenen Ton.","• Confrontare due video: trascina un altro video su un bordo della finestra (o Ctrl + Maiusc + O) e si apre accanto. Con «Sincronizza» (Ctrl + L) vanno insieme fotogramma per fotogramma, anche in riproduzione; tenendo premuto Alt se ne muove uno solo.
-• Si può confrontare anche con un altro punto dello stesso video o con un segnalibro, dai loro menu.
-• Con i due video sincronizzati, «Esporta clip dei due video» (Ctrl + Maiusc + M) salva il tratto di entrambi, fianco a fianco, in un solo MP4.
-• Il secondo video ha i suoi comandi e il suo audio.","• Comparar dois vídeos: arraste outro vídeo para uma borda da janela (ou Ctrl + Shift + O) e ele abre ao lado. Com “Sincronizar” (Ctrl + L) os dois andam juntos quadro a quadro, também reproduzindo; com Alt pressionado, só um se move.
-• Também dá para comparar com outra parte do mesmo vídeo ou com um marcador, pelos menus.
-• Com os dois vídeos sincronizados, “Exportar clipe dos dois vídeos” (Ctrl + Shift + M) salva o trecho dos dois, lado a lado, em um único MP4.
-• O segundo vídeo tem seus próprios controles e som."
+ReleaseNotes,3,Text,,"• Explorador de carpetas (Ctrl + E): una tira encima del vídeo con los vídeos y subcarpetas de su carpeta. Cada vídeo sale con una miniatura, su duración, lo que llevas visto y cuántos bookmarks tiene. Al pasar el ratón por una miniatura se ven diez frames del vídeo. Ctrl + Re Pág / Av Pág pasa al vídeo anterior o siguiente de la carpeta.
+• Ampliar la imagen: Ctrl + rueda sobre el vídeo amplía alrededor del cursor, hasta ver los píxeles. Ctrl + arrastrar o el botón central la mueve y Ctrl + 0 vuelve a la imagen entera. Un minimapa indica qué parte estás viendo.
+• Exportar a otra velocidad: clips a cámara lenta o rápida con los frames reales, con o sin sonido (no cambia de tono) y con una vista previa en bucle.
+• Comparar con cortinilla (W): los dos vídeos en el mismo sitio y una línea que se arrastra para ver uno u otro.
+• Miniaturas en la barra del zoom, si se activan en Ajustes.
+• El historial de vídeos se puede guardar para la próxima vez, y con clic derecho en las flechas de atrás y adelante salen los vídeos recientes.","• Folder browser (Ctrl + E): a strip above the video with the videos and subfolders in its folder. Each video shows a thumbnail, its length, how far you watched and how many bookmarks it has. Move the mouse across a thumbnail to see ten frames of the video. Ctrl + Page Up / Page Down go to the previous or next video in the folder.
+• Zoom into the image: Ctrl + wheel over the video zooms in around the cursor, down to single pixels. Ctrl + drag or the middle button pans, and Ctrl + 0 shows the whole image again. A minimap shows which part you're looking at.
+• Export at another speed: slow or fast motion clips made of the real frames, with or without sound (it keeps its pitch), with a looping preview.
+• Wipe view when comparing (W): both videos in the same place, with a line you drag to see one or the other.
+• Thumbnails in the zoom bar, if you turn them on in Settings.
+• Video history can be kept for next time, and right-clicking the back and forward arrows lists your recent videos.","• Explorateur de dossiers (Ctrl + E) : une bande au-dessus de la vidéo avec les vidéos et sous-dossiers de son dossier. Chaque vidéo a sa miniature, sa durée, où vous en êtes et son nombre de signets. En passant la souris sur une miniature, on voit dix images de la vidéo. Ctrl + Pg préc / Pg suiv passent à la vidéo précédente ou suivante du dossier.
+• Agrandir l'image : Ctrl + molette sur la vidéo agrandit autour du curseur, jusqu'aux pixels. Ctrl + glisser ou le bouton central la déplace, et Ctrl + 0 revient à l'image entière. Une mini-carte indique la partie affichée.
+• Exporter à une autre vitesse : des clips au ralenti ou en accéléré avec les vraies images, avec ou sans son (il garde sa hauteur) et un aperçu en boucle.
+• Volet pour comparer (W) : les deux vidéos au même endroit, avec une ligne à faire glisser pour voir l'une ou l'autre.
+• Miniatures dans la barre du zoom, à activer dans les Paramètres.
+• L'historique des vidéos peut être conservé pour la prochaine fois, et un clic droit sur les flèches arrière et avant affiche les vidéos récentes.","• Ordnerleiste (Strg + E): eine Leiste über dem Video mit den Videos und Unterordnern seines Ordners. Jedes Video zeigt ein Vorschaubild, seine Länge, wie weit du es gesehen hast und wie viele Lesezeichen es hat. Fährst du mit der Maus über ein Vorschaubild, siehst du zehn Frames aus dem Video. Strg + Bild auf / Bild ab wechseln zum vorigen oder nächsten Video im Ordner.
+• Bild vergrößern: Strg + Mausrad über dem Video vergrößert um den Mauszeiger herum, bis zu einzelnen Pixeln. Strg + Ziehen oder die mittlere Maustaste verschiebt das Bild, Strg + 0 zeigt wieder das ganze Bild. Eine Übersichtskarte zeigt, welchen Teil du gerade siehst.
+• Mit anderer Geschwindigkeit exportieren: Clips in Zeitlupe oder Zeitraffer aus den echten Frames, mit oder ohne Ton (die Tonhöhe bleibt), mit einer Vorschau in Schleife.
+• Wischblende beim Vergleichen (W): beide Videos an derselben Stelle, mit einer Linie, die man zieht, um das eine oder das andere zu sehen.
+• Vorschaubilder in der Zoomleiste, wenn man sie in den Einstellungen einschaltet.
+• Der Videoverlauf kann für das nächste Mal behalten werden, und ein Rechtsklick auf die Pfeile zurück und vor listet die zuletzt geöffneten Videos auf.","• Esplora cartelle (Ctrl + E): una striscia sopra il video con i video e le sottocartelle della sua cartella. Ogni video ha una miniatura, la durata, fin dove l'hai visto e quanti segnalibri ha. Passando il mouse su una miniatura si vedono dieci fotogrammi del video. Ctrl + Pag su / Pag giù passano al video precedente o successivo della cartella.
+• Ingrandire l'immagine: Ctrl + rotellina sul video ingrandisce attorno al cursore, fino ai pixel. Ctrl + trascina o il tasto centrale la sposta, e Ctrl + 0 torna all'immagine intera. Una minimappa indica quale parte stai guardando.
+• Esportare a un'altra velocità: clip al rallentatore o accelerate con i fotogrammi reali, con o senza audio (l'intonazione resta uguale) e un'anteprima in loop.
+• Tendina per confrontare (W): i due video nello stesso punto, con una linea da trascinare per vedere l'uno o l'altro.
+• Miniature nella barra dello zoom, se le attivi nelle Impostazioni.
+• La cronologia dei video si può conservare per la volta successiva, e con il clic destro sulle frecce indietro e avanti compaiono i video recenti.","• Explorador de pastas (Ctrl + E): uma faixa acima do vídeo com os vídeos e subpastas da pasta dele. Cada vídeo mostra uma miniatura, a duração, até onde você assistiu e quantos marcadores tem. Passando o mouse sobre uma miniatura, dá para ver dez quadros do vídeo. Ctrl + Page Up / Page Down vão para o vídeo anterior ou seguinte da pasta.
+• Ampliar a imagem: Ctrl + roda sobre o vídeo amplia em volta do cursor, até ver os pixels. Ctrl + arrastar ou o botão do meio move a imagem, e Ctrl + 0 volta à imagem inteira. Um minimapa mostra qual parte você está vendo.
+• Exportar em outra velocidade: clipes em câmera lenta ou acelerados com os quadros reais, com ou sem som (o tom não muda) e uma prévia em loop.
+• Cortina para comparar (W): os dois vídeos no mesmo lugar, com uma linha que se arrasta para ver um ou outro.
+• Miniaturas na barra do zoom, se você ativar nas Configurações.
+• O histórico de vídeos pode ser guardado para a próxima vez, e com o clique direito nas setas de voltar e avançar aparecem os vídeos recentes."
 Title,4,Text,,VideoSeeker,VideoSeeker,VideoSeeker,VideoSeeker,VideoSeeker,VideoSeeker
 ShortTitle,5,Text,,,,,,,
 SortTitle,6,Text,,,,,,,
@@ -428,11 +452,11 @@ Feature2,701,Text,,Arrastrar sobre la imagen para recorrer el vídeo,Drag over t
 Feature3,702,Text,,Zona ampliada con una marca por frame y bucle,"Zoomed range with a tick per frame, and looping","Plage agrandie avec un repère par image, et boucle","Vergrößerter Abschnitt mit einer Markierung pro Frame, in Schleife","Tratto ingrandito con una tacca per fotogramma, e loop","Trecho ampliado com uma marca por quadro, e loop"
 Feature4,703,Text,,"Bookmarks de regiones con nombre, etiqueta o color","Region bookmarks with a name, label or color","Signets de régions avec nom, étiquette ou couleur","Lesezeichen für Regionen mit Namen, Label oder Farbe","Segnalibri di regioni con nome, etichetta o colore","Marcadores de regiões com nome, etiqueta ou cor"
 Feature5,704,Text,,Miniatura del frame al pasar el ratón por la barra,Frame thumbnail when hovering over the bar,Miniature de l'image au survol de la barre,Vorschaubild des Frames beim Überfahren der Leiste,Miniatura del fotogramma passando sulla barra,Miniatura do quadro ao passar o mouse na barra
-Feature6,705,Text,,Exportar un tramo como clip,Export a range as a clip,Exporter une plage en clip,Einen Abschnitt als Clip exportieren,Esportare un tratto come clip,Exportar um trecho como clipe
+Feature6,705,Text,,"Exportar un tramo como clip, también a cámara lenta","Export a range as a clip, in slow motion too","Exporter une plage en clip, au ralenti aussi","Einen Abschnitt als Clip exportieren, auch in Zeitlupe","Esportare un tratto come clip, anche al rallentatore","Exportar um trecho como clipe, também em câmera lenta"
 Feature7,706,Text,,"MKV, MP4, HEVC, AV1, AC3, DTS… sin instalar códecs","MKV, MP4, HEVC, AV1, AC3, DTS… no codecs to install","MKV, MP4, HEVC, AV1, AC3, DTS… sans codecs à installer","MKV, MP4, HEVC, AV1, AC3, DTS… ohne zusätzliche Codecs","MKV, MP4, HEVC, AV1, AC3, DTS… senza installare codec","MKV, MP4, HEVC, AV1, AC3, DTS… sem instalar codecs"
 Feature8,707,Text,,"Comparar dos vídeos sincronizados, lado a lado","Compare two videos side by side, synced","Comparer deux vidéos synchronisées, côte à côte",Zwei Videos synchron nebeneinander vergleichen,"Confrontare due video sincronizzati, fianco a fianco","Comparar dois vídeos sincronizados, lado a lado"
-Feature9,708,Text,,,,,,,
-Feature10,709,Text,,,,,,,
+Feature9,708,Text,,Explorador de carpetas con miniaturas (Ctrl + E),Folder browser with thumbnails (Ctrl + E),Explorateur de dossiers avec miniatures (Ctrl + E),Ordnerleiste mit Vorschaubildern (Strg + E),Esplora cartelle con miniature (Ctrl + E),Explorador de pastas com miniaturas (Ctrl + E)
+Feature10,709,Text,,Ampliar la imagen hasta ver cada píxel,"Zoom into the image, down to single pixels",Agrandir l'image jusqu'à voir chaque pixel,"Das Bild vergrößern, bis man jedes Pixel sieht",Ingrandire l'immagine fino a vedere ogni pixel,Ampliar a imagem até ver cada pixel
 Feature11,710,Text,,,,,,,
 Feature12,711,Text,,,,,,,
 Feature13,712,Text,,,,,,,
