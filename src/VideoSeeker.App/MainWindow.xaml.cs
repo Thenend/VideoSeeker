@@ -1536,7 +1536,9 @@ public partial class MainWindow : Window
 
     private void OnDrop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+        if (DraggedBookmark(e) is { } row)
+            DropBookmark(row);
+        else if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
         {
             Activate();
             // Archivos de bookmarks o colecciones compartidos: se importan; si no, el primero se abre como vídeo.

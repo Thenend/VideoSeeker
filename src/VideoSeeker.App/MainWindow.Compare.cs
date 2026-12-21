@@ -39,6 +39,10 @@ public partial class MainWindow
     // Las zonas «Comparar» mientras se arrastra un vídeo sobre la ventana, y dónde se soltó (null: en el centro, abrir).
     private long _lastCompareDragOver;
     private string? _dropPlacement;
+    // Soltado en la zona del centro (para un bookmark arrastrado del panel: ir a él).
+    private bool _dropOnOpen;
+    // El texto de la zona del centro: «Abrir» con un archivo, «Ir al bookmark» con un bookmark.
+    private TextBlock _cmpDropOpenTitle = null!, _cmpDropOpenDetail = null!;
 
     private bool _compareUiBuilt;
     private Border _cmpHeaderA = null!;
@@ -1542,18 +1546,22 @@ public partial class MainWindow
                     Data = (Geometry)FindResource("CompareMenuIcon"), Stroke = accent, StrokeThickness = 1.4, Width = 19, Height = 17,
                     VerticalAlignment = VerticalAlignment.Center, StrokeLineJoin = PenLineJoin.Round, Margin = new Thickness(0, 0, 8, 0),
                 });
-            content.Children.Add(new TextBlock
+            var title = new TextBlock
             {
                 Text = placement != null ? S.CompareDropHint : S.CompareDropOpen, Foreground = placement != null ? accent : (Brush)FindResource("Fg"),
                 FontSize = placement != null ? 14 : 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
-            });
+            };
+            content.Children.Add(title);
             if (placement == null)
-                content.Children.Add(new TextBlock
+            {
+                _cmpDropOpenTitle = title;
+                content.Children.Add(_cmpDropOpenDetail = new TextBlock
                 {
                     Text = S.CompareDropOpenDetail, Foreground = (Brush)FindResource("FgMuted"), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0),
                 });
+            }
             var zone = new Border
             {
                 Background = (Brush)FindResource("Panel"), BorderBrush = (Brush)FindResource("Line"), BorderThickness = new Thickness(1),
@@ -1624,15 +1632,25 @@ public partial class MainWindow
     private void OnCompareDragOver(object sender, DragEventArgs e)
     {
         _lastCompareDragOver = Environment.TickCount64;
-        var video = _currentPath != null && e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files
-            && !files.All(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase));
+        var bookmark = _currentPath != null ? DraggedBookmark(e) : null;
+        var video = _currentPath != null && (bookmark != null || e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files
+            && !files.All(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)));
         if (!video)
         {
             if (_cmpDropOverlay.IsVisible)
                 ShowDropZones(false);
             return;
         }
+        // Con un bookmark, el centro es ir a él (en otro vídeo, abriéndolo en lugar del abierto).
+        _cmpDropOpenTitle.Text = bookmark != null ? S.CompareDropGoTo : S.CompareDropOpen;
+        _cmpDropOpenDetail.Visibility = bookmark is { IsCurrentVideo: true } ? Visibility.Collapsed : Visibility.Visible;
         ShowDropZones(true, e);
+        // Un bookmark solo se suelta en las zonas (fuera de la app no es nada; en el panel tampoco).
+        if (bookmark != null)
+        {
+            e.Effects = DropZoneAt(e).Over ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
     }
 
     // Al pasar de un elemento a otro también llega DragLeave: solo se quitan si no sigue llegando DragOver.
@@ -1648,6 +1666,7 @@ public partial class MainWindow
     {
         var (over, placement) = DropZoneAt(e);
         _dropPlacement = over ? placement : null;
+        _dropOnOpen = over && placement == null;
         if (_cmpDropOverlay.IsVisible)
             ShowDropZones(false);
     }
@@ -1660,5 +1679,28 @@ public partial class MainWindow
         _dropPlacement = null;
         OpenCompare(file, 0, placement);
         return true;
+    }
+
+    /// <summary>
+    /// Soltado un bookmark del panel: en una zona de un borde, se abre como B en su inicio a ese lado (como «Comparar con
+    /// este» en su menú); en el centro, se va a él (como un clic en la lista).
+    /// </summary>
+    private void DropBookmark(BookmarkRow row)
+    {
+        var (placement, open) = (_dropPlacement, _dropOnOpen);
+        (_dropPlacement, _dropOnOpen) = (null, false);
+        if (placement == null)
+        {
+            if (open)
+                OpenRow(row);
+            return;
+        }
+        var path = row.IsCurrentVideo ? _currentPath : row.VideoPath;
+        if (path == null || !File.Exists(path))
+            path = LocateVideo(row);
+        if (path == null)
+            return;
+        OpenCompare(path, row.Bookmark.Start, placement);
+        ShowToast(row.Bookmark.Name);
     }
 }

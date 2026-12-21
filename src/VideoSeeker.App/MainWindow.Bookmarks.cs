@@ -88,6 +88,8 @@ public partial class MainWindow
         // También si la lista ya dio el clic por gestionado.
         BookmarkList.AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler(OnBookmarkListClick), handledEventsToo: true);
         BookmarkList.AddHandler(MouseRightButtonUpEvent, new MouseButtonEventHandler(OnBookmarkListRightClick), handledEventsToo: true);
+        BookmarkList.PreviewMouseLeftButtonDown += OnBookmarkListPress;
+        BookmarkList.PreviewMouseMove += OnBookmarkListDragMove;
         Deactivated += (_, _) => HoverPopup.IsOpen = false;
         BookmarkPanel.PreviewKeyDown += OnPanelKeyDown;
         SetupPanelGrip();
@@ -1503,9 +1505,62 @@ public partial class MainWindow
         return (element as ListBoxItem)?.DataContext as BookmarkRow;
     }
 
+    // ---- Arrastrar un bookmark del panel a la imagen: como un archivo, «Comparar» en los bordes e «Ir al bookmark» en el centro ----
+
+    private const string BookmarkDragFormat = "VideoSeeker.Bookmark";
+    private BookmarkRow? _listPress, _draggingRow;
+    private Point _listPressAt;
+    // Se acaba de arrastrar: el clic que pueda llegar al soltar no va al bookmark.
+    private bool _listDragged;
+
+    /// <summary>El bookmark del panel que se está arrastrando, si lo que llega es eso.</summary>
+    private BookmarkRow? DraggedBookmark(DragEventArgs e) => e.Data.GetDataPresent(BookmarkDragFormat) ? _draggingRow : null;
+
+    private void OnBookmarkListPress(object sender, MouseButtonEventArgs e)
+    {
+        _listDragged = false;
+        // Con Ctrl o Shift se eligen varios: eso no se arrastra.
+        _listPress = Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)
+            ? null : ListRowFromEvent(e.OriginalSource);
+        _listPressAt = e.GetPosition(BookmarkList);
+    }
+
+    private void OnBookmarkListDragMove(object sender, MouseEventArgs e)
+    {
+        if (_listPress is not { } row || e.LeftButton != MouseButtonState.Pressed)
+        {
+            _listPress = null;
+            return;
+        }
+        var at = e.GetPosition(BookmarkList);
+        if (Math.Abs(at.X - _listPressAt.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(at.Y - _listPressAt.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+        _listPress = null;
+        _listDragged = true;
+        // La lista elige varios al arrastrar con el botón pulsado: se le quita el ratón para que no lo haga.
+        BookmarkList.ReleaseMouseCapture();
+        HideRowPreview();
+        _draggingRow = row;
+        try
+        {
+            DragDrop.DoDragDrop(BookmarkList, new DataObject(BookmarkDragFormat, row.Id), DragDropEffects.Copy);
+        }
+        finally
+        {
+            _draggingRow = null;
+        }
+        e.Handled = true;
+    }
+
     // Clic (o Enter): al primer frame, seleccionado, y su región pasa a ser la zona ampliada.
     private void OnBookmarkListClick(object sender, MouseButtonEventArgs e)
     {
+        if (_listDragged)
+        {
+            _listDragged = false;
+            return;
+        }
         // Con Ctrl o Shift se están eligiendo varios: no se va a ninguno.
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
             return;

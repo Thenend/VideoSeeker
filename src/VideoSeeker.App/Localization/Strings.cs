@@ -886,6 +886,8 @@ public abstract class Strings
     public abstract string CompareDropOpen { get; }
     /// <summary>En lugar del vídeo abierto</summary>
     public abstract string CompareDropOpenDetail { get; }
+    /// <summary>Ir al bookmark (zona del centro al arrastrar un bookmark del panel)</summary>
+    public abstract string CompareDropGoTo { get; }
     /// <summary>Posición del segundo vídeo</summary>
     public abstract string ComparePlacementMenu { get; }
     /// <summary>A la izquierda</summary>

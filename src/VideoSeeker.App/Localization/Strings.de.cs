@@ -461,6 +461,7 @@ public sealed class GermanStrings : Strings
     public override string CompareDropHint => "Vergleichen";
     public override string CompareDropOpen => "Öffnen";
     public override string CompareDropOpenDetail => "Statt des geöffneten Videos";
+    public override string CompareDropGoTo => "Zum Lesezeichen";
     public override string ComparePlacementMenu => "Position des zweiten Videos";
     public override string ComparePlaceLeft => "Links";
     public override string ComparePlaceRight => "Rechts";

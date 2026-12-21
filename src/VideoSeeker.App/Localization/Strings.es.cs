@@ -461,6 +461,7 @@ public sealed class SpanishStrings : Strings
     public override string CompareDropHint => "Comparar";
     public override string CompareDropOpen => "Abrir";
     public override string CompareDropOpenDetail => "En lugar del vídeo abierto";
+    public override string CompareDropGoTo => "Ir al bookmark";
     public override string ComparePlacementMenu => "Posición del segundo vídeo";
     public override string ComparePlaceLeft => "A la izquierda";
     public override string ComparePlaceRight => "A la derecha";

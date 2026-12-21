@@ -461,6 +461,7 @@ public sealed class ItalianStrings : Strings
     public override string CompareDropHint => "Confronta";
     public override string CompareDropOpen => "Apri";
     public override string CompareDropOpenDetail => "Al posto del video aperto";
+    public override string CompareDropGoTo => "Vai al segnalibro";
     public override string ComparePlacementMenu => "Posizione del secondo video";
     public override string ComparePlaceLeft => "A sinistra";
     public override string ComparePlaceRight => "A destra";

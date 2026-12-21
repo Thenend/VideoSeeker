@@ -461,6 +461,7 @@ public sealed class PortugueseBrazilStrings : Strings
     public override string CompareDropHint => "Comparar";
     public override string CompareDropOpen => "Abrir";
     public override string CompareDropOpenDetail => "No lugar do vídeo aberto";
+    public override string CompareDropGoTo => "Ir ao marcador";
     public override string ComparePlacementMenu => "Posição do segundo vídeo";
     public override string ComparePlaceLeft => "À esquerda";
     public override string ComparePlaceRight => "À direita";

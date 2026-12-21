@@ -461,6 +461,7 @@ public sealed class EnglishStrings : Strings
     public override string CompareDropHint => "Compare";
     public override string CompareDropOpen => "Open";
     public override string CompareDropOpenDetail => "Instead of the open video";
+    public override string CompareDropGoTo => "Go to bookmark";
     public override string ComparePlacementMenu => "Position of the second video";
     public override string ComparePlaceLeft => "On the left";
     public override string ComparePlaceRight => "On the right";

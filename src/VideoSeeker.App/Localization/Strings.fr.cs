@@ -461,6 +461,7 @@ public sealed class FrenchStrings : Strings
     public override string CompareDropHint => "Comparer";
     public override string CompareDropOpen => "Ouvrir";
     public override string CompareDropOpenDetail => "À la place de la vidéo ouverte";
+    public override string CompareDropGoTo => "Aller au signet";
     public override string ComparePlacementMenu => "Position de la deuxième vidéo";
     public override string ComparePlaceLeft => "À gauche";
     public override string ComparePlaceRight => "À droite";
